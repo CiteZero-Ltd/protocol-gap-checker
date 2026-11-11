@@ -21,6 +21,22 @@ Credentials: set `ANTHROPIC_API_KEY`, or sign in once with the `ant` command-lin
 (`ant auth login`). The default model is Claude Opus 5.5 (`--model` to change). One
 paper takes about two minutes; on four trial papers a check cost US$0.30-0.60.
 
+### Web page
+
+```bash
+gapcheck serve                   # http://localhost:8765/ on this computer only
+```
+
+The same check in a browser: choose a file (or paste the Methods), optionally add
+supplementary files, and read the result with each finding's sentences; the result can
+be downloaded as JSON. Run this way, a blank API key uses this computer's own sign-in.
+
+For hosting, `gapcheck serve --public --host 0.0.0.0`, or any WSGI server:
+`gunicorn 'protocol_gap_checker.web.app:create_public_app()' --timeout 300`. In public
+mode every check must bring its own API key and the server's credentials are never
+used. Put it behind an HTTPS proxy: the server itself speaks plain HTTP. The page loads
+nothing from other sites (no fonts, scripts or analytics).
+
 ## Input
 
 - **PMC article XML (best).** The Methods sections and antibody tables are read from the
@@ -105,14 +121,22 @@ gapcheck eval claims --report report.json --approved-by "Name One" --approved-by
   to the `--out` folder you name. Your API key or sign-in is read by the provider's
   library and is never written anywhere by this tool.
 
-**Web page (planned, not built yet)**
+**Web page**
 
-- The text you paste or upload and your API key travel to the web page's server, which
-  holds them in memory for the length of one check, passes the text to the model
-  provider you chose, and returns the result. The server keeps no copy, writes no log
-  of your text or key, and has no database.
-- If you do not want your text to pass through that server, run the same page on your
-  own computer (`gapcheck serve`).
+- **Run on your own computer (`gapcheck serve`):** as for the command-line tool. Your
+  file stays on your computer; the extracted Methods text, the RRID list and the fixed
+  instructions go to the model provider with the key you type, or with this computer's
+  sign-in if you leave the key blank. The local server answers only to `localhost` and
+  refuses requests from other websites, so a page open in another tab cannot use your
+  sign-in.
+- **Hosted (`--public`):** the file you choose or the text you paste, and your API key,
+  travel over HTTPS to the page's server. It reads the file in memory (never writing it
+  to disk), sends the extracted Methods text, the RRID list and the fixed instructions to
+  the model provider with your key, returns the result and drops everything. The server
+  keeps no copy, has no database, sets no cookies, and its log records only the method,
+  path and status of each request: never your text, file name or key.
+- The result is shown in your browser and kept only there; "Download" saves it from the
+  browser, not from the server.
 
 ## Licence
 

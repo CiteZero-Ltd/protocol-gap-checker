@@ -39,10 +39,13 @@ class Word:
 
 # --- backends: page -> words ------------------------------------------------------
 
-def _words_pdfplumber(path: Path) -> list[tuple[float, list[Word]]]:
+def _words_pdfplumber(path) -> list[tuple[float, list[Word]]]:
     import pdfplumber
 
     pages = []
+    if isinstance(path, (bytes, bytearray)):
+        import io
+        path = io.BytesIO(path)
     with pdfplumber.open(path) as pdf:
         for page in pdf.pages:
             ws = page.extract_words(x_tolerance=1, keep_blank_chars=False, use_text_flow=False)
@@ -51,11 +54,13 @@ def _words_pdfplumber(path: Path) -> list[tuple[float, list[Word]]]:
     return pages
 
 
-def _words_pymupdf(path: Path) -> list[tuple[float, list[Word]]]:
+def _words_pymupdf(path) -> list[tuple[float, list[Word]]]:
     import pymupdf
 
     pages = []
-    with pymupdf.open(path) as pdf:
+    opened = pymupdf.open(stream=bytes(path), filetype="pdf") if isinstance(path, (bytes, bytearray)) \
+        else pymupdf.open(path)
+    with opened as pdf:
         for page in pdf:
             ws = page.get_text("words")  # (x0, y0, x1, y1, word, block, line, word_no)
             pages.append((float(page.rect.width), [Word(w[0], w[2], w[1], w[3], w[4]) for w in ws]))
@@ -201,8 +206,11 @@ def _methods_span(lines: list[str]) -> tuple[int, int] | None:
     return best[0], best[1]
 
 
-def read_pdf(path: str | Path, backend: str | None = None) -> Document:
-    p = Path(path)
+def read_pdf(path: str | Path | bytes, backend: str | None = None, name: str | None = None) -> Document:
+    """path may be the file's bytes (the web page reads uploads in memory, never to disk)."""
+    in_memory = isinstance(path, (bytes, bytearray))
+    p = path if in_memory else Path(path)
+    fname = (name or "upload.pdf") if in_memory else p.name
     name = backend or os.environ.get("GAPCHECK_PDF_BACKEND") or DEFAULT_BACKEND
     if name not in BACKENDS:
         raise ValueError(f"unknown PDF backend {name!r}; choose from {sorted(BACKENDS)}")
@@ -229,4 +237,4 @@ def read_pdf(path: str | Path, backend: str | None = None) -> Document:
         body, title = _join_lines(lines[i + 1:j]), lines[i].strip()
     if not body.strip():
         notes.append("The PDF has no extractable text (it may be a scan); nothing was read.")
-    return Document([Part("methods", title, body, p.name)], "pdf", notes=notes)
+    return Document([Part("methods", title, body, fname)], "pdf", notes=notes)

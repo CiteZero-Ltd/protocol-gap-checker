@@ -3,6 +3,7 @@
 """gapcheck: possible gaps in the antibody-staining conditions of a Methods text.
 
     gapcheck check article.xml [--supplement supp_methods.txt ...] [--json result.json]
+    gapcheck serve [--public]           (the web page, on http://localhost:8765/)
     gapcheck eval run|score|claims ...   (accuracy against the human coding)
 
 Nothing is written to disk unless --json or --save-reply is given.
@@ -78,12 +79,11 @@ def render(result: dict, reply_meta: dict) -> str:
     return "\n".join(out)
 
 
-def check_file(path, supplements=(), model: str = DEFAULT_MODEL, effort: str = "high",
-               save_reply: str | None = None) -> tuple[dict | None, dict, str | None]:
-    """Read one article and return (result, model metadata, error). One model call (two if
+def check_document(doc, model: str = DEFAULT_MODEL, effort: str = "high", client=None,
+                   save_reply: str | None = None) -> tuple[dict | None, dict, str | None]:
+    """Read one Document and return (result, model metadata, error). One model call (two if
     the first reply fails validation). Nothing is written unless save_reply is given."""
-    doc = load(path, list(supplements))
-    reply, rrids = call_model(doc, model=model, effort=effort)
+    reply, rrids = call_model(doc, model=model, effort=effort, client=client)
     meta = {"model_requested": reply.model_requested, "model_served": reply.model_served,
             "fallback_used": reply.fallback_used, "stop_reason": reply.stop_reason,
             "attempts": reply.attempts, "usage": reply.usage}
@@ -98,6 +98,11 @@ def check_file(path, supplements=(), model: str = DEFAULT_MODEL, effort: str = "
     return result, meta, None
 
 
+def check_file(path, supplements=(), model: str = DEFAULT_MODEL, effort: str = "high",
+               save_reply: str | None = None) -> tuple[dict | None, dict, str | None]:
+    return check_document(load(path, list(supplements)), model, effort, save_reply=save_reply)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="gapcheck", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -109,11 +114,20 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
     c.add_argument("--json", metavar="PATH", help="also write the full result as JSON to PATH")
     c.add_argument("--save-reply", metavar="PATH", help="write the raw model reply to PATH (debugging)")
+    sv = sub.add_parser("serve", help="run the web page (on this computer unless --public)")
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8765)
+    sv.add_argument("--public", action="store_true",
+                    help="for hosting: every check must bring its own API key; this computer's credentials are never used")
     from .evaluation.cli import add_parser as add_eval, main as eval_main
     add_eval(sub)
     args = ap.parse_args(argv)
     if args.cmd == "eval":
         return eval_main(args)
+    if args.cmd == "serve":
+        from .web.app import serve
+        serve(args.host, args.port, args.public)
+        return 0
 
     result, meta, error = check_file(args.file, args.supplement, args.model, args.effort, args.save_reply)
     if error:

@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- Copyright (C) 2026 Amit Benbenishty. SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Protocol gap checker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="wrap">
+  <h1>Protocol gap checker</h1>
+  <p class="lede">Lists possible gaps in the antibody-staining conditions a Methods section reports
+    (WB, IHC, IF, ICC, flow cytometry). Every finding quotes the sentence it rests on.</p>
+</header>
+
+<main class="wrap">
+  <form id="form" novalidate>
+    <fieldset>
+      <legend>Article</legend>
+      <label for="file">PMC XML, PDF or plain text</label>
+      <input id="file" type="file" accept=".xml,.nxml,.pdf,.txt,text/plain,application/pdf,application/xml">
+      <details id="paste-box">
+        <summary>Or paste the Methods text</summary>
+        <label for="text" class="visually-hidden">Methods text</label>
+        <textarea id="text" rows="10" spellcheck="false" placeholder="Paste the Methods section here"></textarea>
+      </details>
+      <label for="supps">Supplementary methods (optional, up to 10 files)</label>
+      <input id="supps" type="file" multiple accept=".pdf,.txt,text/plain,application/pdf">
+      <p class="hint">PMC XML gives the most reliable reading. PDF text can lose symbols (µ read as m, ° dropped),
+        so check any value with a unit against the paper.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Model</legend>
+      <label for="key">Anthropic API key</label>
+      <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+      <p class="hint" id="key-hint">Used for this one check and then dropped. Never stored, never logged.</p>
+      <p class="hint">Model: <span id="model">Claude Opus 5.5</span>. A check takes about two minutes and costs
+        roughly US$0.30–0.60 on your key.</p>
+    </fieldset>
+
+    <details class="privacy">
+      <summary>What leaves your computer</summary>
+      <p id="privacy-local" hidden>This page is running on your own computer. Your file stays here; only the
+        extracted Methods text, the RRIDs found in it and the tool's fixed instructions are sent to Anthropic, with
+        your key or this computer's sign-in. Nothing is stored.</p>
+      <p id="privacy-hosted">Your file (and key, if you type one) goes to this page's server, which keeps it in memory for the length
+        of one check, sends the extracted Methods text, the RRIDs found in it and the tool's fixed instructions to
+        Anthropic, and returns the result. The server keeps no copy, writes no log of your text or key, sets no
+        cookie and has no database. To keep your text off this server, run the same page on your own computer:
+        <code>gapcheck serve</code>.</p>
+    </details>
+
+    <div class="actions">
+      <button id="go" type="submit">Check</button>
+      <span id="status" role="status" aria-live="polite"></span>
+    </div>
+  </form>
+
+  <section id="out" hidden aria-labelledby="out-title">
+    <div class="out-head">
+      <h2 id="out-title">Possible gaps</h2>
+      <button id="download" type="button" class="secondary">Download result (JSON)</button>
+    </div>
+    <p class="banner">No item type has measured accuracy yet, so every finding is a <strong>possible</strong> gap:
+      a prompt to check the paper, not a verdict.</p>
+    <p id="summary" class="meta"></p>
+    <div id="protocols"></div>
+    <h3 id="findings-title">Findings</h3>
+    <ol id="findings" class="findings"></ol>
+    <div id="info"></div>
+    <div id="notes"></div>
+    <p class="meta foot">* essential step under the completeness rule. The list of essential steps is an analytic
+      choice, not a published standard.</p>
+  </section>
+</main>
+
+<footer class="wrap meta">
+  <p>Open source (AGPL-3.0). Results describe what the text states; they say nothing about the quality of the
+    work. <span id="version"></span></p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

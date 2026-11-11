@@ -78,3 +78,38 @@ def load(path: str | Path, supplements: list[str | Path] = ()) -> Document:
         )
     doc.check_size()
     return doc
+
+
+def _decode_text(data: bytes, name: str) -> str:
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise ValueError(f"{name}: plain text must be UTF-8") from e
+
+
+def load_bytes(name: str, data: bytes, supplements: list[tuple[str, bytes]] = ()) -> Document:
+    """As load(), from uploaded bytes held in memory. Nothing is written to disk."""
+    suffix = Path(name).suffix.lower()
+    if suffix in (".xml", ".nxml"):
+        from .pmc_xml import read_pmc_xml
+        doc = read_pmc_xml(data, name=name)
+    elif suffix == ".pdf":
+        from .pdf import read_pdf
+        doc = read_pdf(data, name=name)
+    else:
+        doc = Document([Part("text", "", _decode_text(data, name), name)], "text")
+    for sname, sdata in supplements:
+        if Path(sname).suffix.lower() == ".pdf":
+            from .pdf import read_pdf
+            body = "\n\n".join(x.text for x in read_pdf(sdata, name=sname).parts)
+        else:
+            body = _decode_text(sdata, sname)
+        doc.parts.append(Part("supplement", f"Supplement: {sname}", body, sname))
+    if doc.supplements_referenced and not supplements:
+        doc.notes.append(
+            "The article refers to supplementary material that was not supplied: "
+            + "; ".join(doc.supplements_referenced)
+            + ". Steps described there will show as possible gaps."
+        )
+    doc.check_size()
+    return doc

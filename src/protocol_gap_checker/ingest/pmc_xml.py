@@ -116,10 +116,16 @@ def _section_blocks(sec: ET.Element, path: list[str], out: list[tuple[str, list[
             _section_blocks(child, here, out)
 
 
-def read_pmc_xml(path: str | Path) -> Document:
-    p = Path(path)
+def read_pmc_xml(path: str | Path | bytes, name: str | None = None) -> Document:
+    """path may be the file's bytes (the web page reads uploads in memory, never to disk)."""
+    if isinstance(path, (bytes, bytearray)):
+        import io
+        src, fname = io.BytesIO(path), name or "upload.xml"
+    else:
+        src = Path(path)
+        fname = src.name
     # defusedxml refuses entity expansion and external references: user files reach a server.
-    root = SafeET.parse(p).getroot()
+    root = SafeET.parse(src).getroot()
     body = next((e for e in root.iter() if _local(e.tag) == "body"), None)
     back = next((e for e in root.iter() if _local(e.tag) == "back"), None)
 
@@ -141,13 +147,13 @@ def read_pmc_xml(path: str | Path) -> Document:
         rows = _table_lines(tw)
         header = rows[0] if rows else ""
         if _TABLE_WANTED.search(cap) or _TABLE_WANTED.search(header):
-            tables.append(Part("table", f"Table: {cap}" if cap else "Table", "\n".join(rows), p.name))
+            tables.append(Part("table", f"Table: {cap}" if cap else "Table", "\n".join(rows), fname))
 
     for sec in methods_secs:
         blocks: list[tuple[str, list[str]]] = []
         _section_blocks(sec, [], blocks)
         for title, paras in blocks:
-            parts.append(Part("methods", title, "\n".join(paras), p.name))
+            parts.append(Part("methods", title, "\n".join(paras), fname))
 
     parts.extend(tables)
 
