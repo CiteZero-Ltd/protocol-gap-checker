@@ -1,0 +1,67 @@
+# protocol-gap-checker
+
+Reads the Methods text of a paper and lists, for each antibody-staining protocol, which
+conditions the text states, which it does not, and which it takes from an earlier
+protocol. Every item comes with the verbatim sentence it rests on.
+
+Scope of v0.1: antibody staining only, in western blot, immunohistochemistry,
+immunofluorescence, immunocytochemistry and flow cytometry.
+
+> **Status: in development. Not yet released.** Nothing here has been validated.
+
+## What the output means
+
+- **Possible gap.** The checker did not find a step that the completeness rule
+  (`config/rules/`) expects for this kind of protocol. It is a prompt to check, not a
+  verdict. The paper may state the step somewhere the checker was not given (for
+  example Supplementary Methods), or the checker may have missed it.
+- The word **missing** appears only for item types whose precision and recall have been
+  measured against papers checked by people, and met the bar in `config/claims.yaml`.
+  At present no item type has been measured, so every result is a possible gap.
+- **Stated / named only / not found / not applicable**, for each step. **Inherited**
+  marks a value the paper says was carried over from an earlier protocol in the same
+  paper. **Inferred** marks a value the checker derived by a written rule (for example,
+  heat retrieval from a stated temperature of 80 °C or above); the paper did not say it
+  in those words.
+- No evidence, no finding: every item quotes the sentence it rests on, and every quote
+  is checked word for word against your text. A quote that is not in your text is
+  dropped and listed.
+
+The list of essential steps is an analytic choice, not a published standard. It is an
+editable file, so you can see and change exactly what is being asked of a protocol.
+
+## Privacy: what leaves your machine
+
+<!-- Keep this section exact. Update it in the same change as any code that sends data. -->
+
+**Command-line tool**
+
+- **With a hosted model (for example Anthropic's Claude):** the text you give the tool,
+  plus the tool's fixed instructions, is sent over HTTPS to that model provider, using
+  your own API key. Nothing else is sent. How long the provider keeps it is set by
+  your agreement with that provider, not by this tool.
+- **With a local model (for example through Ollama on your own computer):** nothing
+  leaves your machine.
+- The tool sends no usage statistics, crash reports or telemetry to anyone.
+- Nothing is written to disk unless you pass `--save`. Your API key is read from an
+  environment variable and is never written anywhere.
+
+**Web page (planned, not built yet)**
+
+- The text you paste or upload and your API key travel to the web page's server, which
+  holds them in memory for the length of one check, passes the text to the model
+  provider you chose, and returns the result. The server keeps no copy, writes no log
+  of your text or key, and has no database.
+- If you do not want your text to pass through that server, run the same page on your
+  own computer (`gapcheck serve`).
+
+## Licence
+
+Copyright (C) 2026 Amit Benbenishty.
+
+- Code: GNU Affero General Public License v3.0 or later (`LICENSE`).
+- Codebook, rule and vocabulary files, prompts and data: Creative Commons Attribution
+  4.0 International (`LICENSE-DATA`).
+
+Contributions are welcome under the Developer Certificate of Origin; see
+`CONTRIBUTING.md`. There is no contributor licence agreement.
