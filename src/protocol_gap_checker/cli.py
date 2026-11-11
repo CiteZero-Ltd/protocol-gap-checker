@@ -3,6 +3,7 @@
 """gapcheck: possible gaps in the antibody-staining conditions of a Methods text.
 
     gapcheck check article.xml [--supplement supp_methods.txt ...] [--json result.json]
+    gapcheck eval run|score|claims ...   (accuracy against the human coding)
 
 Nothing is written to disk unless --json or --save-reply is given.
 """
@@ -77,6 +78,26 @@ def render(result: dict, reply_meta: dict) -> str:
     return "\n".join(out)
 
 
+def check_file(path, supplements=(), model: str = DEFAULT_MODEL, effort: str = "high",
+               save_reply: str | None = None) -> tuple[dict | None, dict, str | None]:
+    """Read one article and return (result, model metadata, error). One model call (two if
+    the first reply fails validation). Nothing is written unless save_reply is given."""
+    doc = load(path, list(supplements))
+    reply, rrids = call_model(doc, model=model, effort=effort)
+    meta = {"model_requested": reply.model_requested, "model_served": reply.model_served,
+            "fallback_used": reply.fallback_used, "stop_reason": reply.stop_reason,
+            "attempts": reply.attempts, "usage": reply.usage}
+    if save_reply:
+        with open(save_reply, "w", encoding="utf-8") as fh:
+            json.dump({"meta": meta, "data": reply.data}, fh, indent=1, ensure_ascii=False)
+    if reply.error:
+        return None, meta, reply.error
+    result = assemble(reply.data, doc, rrids, f"{reply.model_served}|{PROMPT_ID}")
+    result["model"] = meta
+    result["prompt_id"] = PROMPT_ID
+    return result, meta, None
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="gapcheck", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -88,21 +109,16 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
     c.add_argument("--json", metavar="PATH", help="also write the full result as JSON to PATH")
     c.add_argument("--save-reply", metavar="PATH", help="write the raw model reply to PATH (debugging)")
+    from .evaluation.cli import add_parser as add_eval, main as eval_main
+    add_eval(sub)
     args = ap.parse_args(argv)
+    if args.cmd == "eval":
+        return eval_main(args)
 
-    doc = load(args.file, args.supplement)
-    reply, rrids = call_model(doc, model=args.model, effort=args.effort)
-    meta = {"model_requested": reply.model_requested, "model_served": reply.model_served,
-            "fallback_used": reply.fallback_used, "stop_reason": reply.stop_reason, "usage": reply.usage}
-    if args.save_reply:
-        with open(args.save_reply, "w", encoding="utf-8") as fh:
-            json.dump({"meta": meta, "data": reply.data}, fh, indent=1, ensure_ascii=False)
-    if reply.error:
-        print(f"gapcheck: {reply.error}", file=sys.stderr)
+    result, meta, error = check_file(args.file, args.supplement, args.model, args.effort, args.save_reply)
+    if error:
+        print(f"gapcheck: {error}", file=sys.stderr)
         return 2
-    result = assemble(reply.data, doc, rrids, f"{reply.model_served}|{PROMPT_ID}")
-    result["model"] = meta
-    result["prompt_id"] = PROMPT_ID
     print(render(result, meta))
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:

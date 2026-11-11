@@ -21,7 +21,8 @@ dependencies = [
 [project.optional-dependencies]
 pdf = ["pdfplumber>=0.11"]          # MIT
 pymupdf = ["pymupdf>=1.24"]        # AGPL; commercial licences from Artifex
-dev = ["pytest>=8", "pdfplumber>=0.11", "pymupdf>=1.24"]
+eval = ["openpyxl>=3.1"]           # MIT; reads the coding workbook
+dev = ["pytest>=8", "pdfplumber>=0.11", "pymupdf>=1.24", "openpyxl>=3.1"]
 
 [project.scripts]
 gapcheck = "protocol_gap_checker.cli:main"

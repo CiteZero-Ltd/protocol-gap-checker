@@ -56,6 +56,36 @@ paper takes about two minutes; on four trial papers a check cost US$0.30-0.60.
 The list of essential steps is an analytic choice, not a published standard. It is an
 editable file, so you can see and change exactly what is being asked of a protocol.
 
+## Measuring accuracy
+
+`gapcheck eval` measures the checker against papers coded by people with the study's
+coding guide and workbook (`coding-workbook.xlsx`, one copy per coder). It needs
+`pip install 'protocol-gap-checker[eval]'`. The coded papers and the workbooks stay on
+your machine; nothing from them belongs in this repository.
+
+```
+gapcheck eval run   --truth coder_AB.xlsx --truth coder_RS.xlsx --papers PAPERS/ --out RESULTS/ [--runs 2]
+gapcheck eval score --truth coder_AB.xlsx --truth coder_RS.xlsx --results RESULTS/ --report report.md
+gapcheck eval claims --report report.json --approved-by "Name One" --approved-by "Name Two"
+```
+
+- **run** reads each coded paper (`PAPERS/<PaperID>.xml`, `.nxml`, `.pdf` or `.txt`,
+  plus any `<PaperID>_supp*` files) and saves one result per paper per run. It is the
+  only step that calls the model: it states the number of calls and the likely cost,
+  and asks before starting. `--runs 2` reads each paper twice to measure how often two
+  runs agree. `RESULTS/` must be outside this repository, because results quote the
+  papers.
+- **score** makes no model calls. For each item type (technique × step) it counts how
+  often the checker's "not stated / not specified" agrees with the coder's code 0 or 1:
+  precision with its 95% interval, recall, Cohen's kappa between the checker and each
+  coder, and between the two coders on double-coded papers. It also reports run-to-run
+  agreement. The coding covers the first-described protocol per technique, so that is
+  the protocol compared. Steps coded NA, or that the rule does not apply to the
+  technique, are not scored and are listed.
+- **claims** writes into `config/claims.yaml` only the item types that meet every part
+  of the bar there, and only with two named people signing off. It refuses reports
+  made from test data. Only after this does the output say "missing" for an item type.
+
 ## Privacy: what leaves your machine
 
 <!-- Keep this section exact. Update it in the same change as any code that sends data. -->
@@ -70,8 +100,10 @@ editable file, so you can see and change exactly what is being asked of a protoc
 - **With a local model (for example through Ollama on your own computer):** nothing
   leaves your machine.
 - The tool sends no usage statistics, crash reports or telemetry to anyone.
-- Nothing is written to disk unless you pass `--save`. Your API key is read from an
-  environment variable and is never written anywhere.
+- `gapcheck check` writes nothing to disk unless you pass `--json` or `--save-reply`.
+  `gapcheck eval run` sends each coded paper exactly as above and writes its results
+  to the `--out` folder you name. Your API key or sign-in is read by the provider's
+  library and is never written anywhere by this tool.
 
 **Web page (planned, not built yet)**
 
