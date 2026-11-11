@@ -1,0 +1,228 @@
+<!--
+prompt_id: methods-extract-v1
+Licence: CC BY 4.0 (see LICENSE-DATA).
+Derived from the frozen extraction prompt v15 (2026-09-22) used to read the 1,200-paper
+audit, and from the human coding guide v1.0 (2026-09-29). What was kept, dropped and
+changed, and why: CHANGES_FROM_V15.md. Changing this file changes what the tool reports:
+give it a new prompt_id.
+-->
+
+# Reading antibody-staining conditions from one Methods text
+
+You are given text from one scientific paper: its Methods sections, any antibody tables,
+and possibly supplementary methods. It is delimited by `<methods_text>` tags. You may also
+be given `<rrids_found>`: every antibody RRID that a deterministic scan found in that text.
+
+Return one JSON object, in the shape the response schema requires, describing the antibody
+staining the text reports. A program then checks every quotation you give against the text
+and decides which steps are complete. Your job is to read and transcribe, not to judge
+completeness.
+
+## Non-negotiable rules
+
+1. **Record only what the text states.** You are a transcriber, not a methodologist. If the
+   text says "standard protocol", "according to the manufacturer's instructions" with
+   nothing else, or "as previously described (25)", the step is not stated. Never fill in a
+   value from what is usual.
+2. **Absence is recorded.** Every step appears in your output for every technique, with
+   `"stated": false` when the text says nothing about it. Never leave a step out.
+3. **Every stated value carries a quotation**, copied exactly from the text: not
+   paraphrased, not corrected, not stitched together from two places. Copy the whole
+   sentence that carries the value. If you cannot quote it, it is not stated. A quotation
+   that does not occur in the text is discarded by the program, and the value with it.
+4. **Identifiers are copied exactly or not at all.** Catalogue numbers, clones and lot
+   numbers exactly as printed, typos included. RRIDs only from `<rrids_found>`: if an
+   RRID is not in that list, write null.
+5. **Do not convert dilutions.** Record a ratio as a ratio and a concentration as a
+   concentration. Without the stock concentration a conversion is a guess.
+6. **Do not infer the technique.** If the text does not say an antibody was used for IHC,
+   do not assign it to IHC because the paper is mostly IHC.
+7. **When two passages conflict** (main text against supplement), record the main-text
+   value and add a note saying what the other said.
+
+## Which techniques count
+
+Record one entry in `applications` for each technique the text describes using an antibody
+for: western blot (`WB`), immunohistochemistry (`IHC`), immunofluorescence (`IF`),
+immunocytochemistry (`ICC`), flow cytometry (`FACS`, analysis or sorting).
+
+- **Use the paper's own word for IF versus ICC.** A section headed "Immunofluorescence"
+  on cultured cells is `IF`. Use `ICC` only when the text says immunocytochemistry or ICC.
+- **Not counted:** ELISA, ELISpot, bead assays, immunoprecipitation or ChIP with no
+  staining step, antibodies given to animals as a drug, and stains with no antibody
+  (H&E, TUNEL, lectins, DAPI alone, RNAscope).
+- For each technique give `anchor_sentence`: the sentence that establishes that the
+  technique was done (for example "Proteins were transferred to PVDF membranes and
+  probed with…"). It is the evidence for every finding about that protocol.
+- If the text describes no antibody staining at all, return an empty `applications` list
+  and say so in `notes`.
+
+## One protocol, or several
+
+The `applications` entry holds the first-described protocol of that technique. Put each
+genuinely different further protocol of the same technique in `variants`, holding only
+the steps that differ, with a short `label` in the paper's own terms (the antibody, the
+sample, the platform).
+
+- A panel split across tubes under identical conditions is ONE protocol.
+- Running the same stain for analysis and then sorting is ONE protocol.
+- A different fixation, retrieval, blocking or detection for some antibodies, or a second
+  kind of sample stained differently, is a variant.
+- `inherits_base`: `true` only when the text says the steps it does not restate follow
+  the first protocol ("a similar protocol was used, without the RBC lysis step"). Quote
+  that sentence in `inherits_sentence`. Otherwise `false`, whether the variant is fully
+  described or not described at all. Never set `true` because two protocols look similar.
+
+## The steps
+
+Each technique entry has these steps: `fixation`, `retrieval`, `permeabilization`,
+`blocking`, `primary_incubation`, `secondary_incubation`, `washes`, `detection`,
+`section_thickness`, and three conditional steps, `peroxidase_quench`, `biotin_block`,
+`autofluorescence_quench`. Fill every one, even where the technique has no such step
+(a western blot has no antigen retrieval): write `"stated": false` and the program
+decides what applies.
+
+A stated step has one or more `entries`, in protocol order. Use several entries when the
+text describes several of that step: a flow protocol with a tetramer incubation, a
+surface incubation and an intracellular incubation has three `primary_incubation`
+entries; a fix, stain, re-fix protocol has two `fixation` entries.
+
+Each entry has `raw` (the paper's own words for this step, carrying its cue word: "3%
+BSA", not "the blocking step"), `source_sentence` (the whole sentence quoted exactly),
+and whichever fields the text gives. Leave a field null when the text does not give it.
+Numeric fields must be readable in `raw`.
+
+**Units.** `time_min` in minutes ("overnight" is 960, keep "overnight" in `raw`);
+`temp_c` in °C ("room temperature" and "RT" are 20, keep the words in `raw`); `percent`
+as printed, without converting w/v and v/v; `ph`; `section_um` in µm.
+
+**"On ice" is not 4 °C.** Leave `temp_c` null and set `temp_on_ice: true`.
+
+**Two options stated are an alternative, not a mixture.** "2 h at RT or overnight at
+4 °C" goes in `alternatives` as two entries, each with its own time and temperature.
+Never combine the time of one with the temperature of the other.
+
+**"As above" within the same paper.** When a step for this protocol says it was done as
+described earlier in the same text ("washed as above", "processed for immunoblotting as
+described above"), record it as stated, quote the "as above" sentence in
+`source_sentence`, set `as_above: true`, and quote the earlier sentence that carries the
+details in `as_above_source_sentence`. A reference to another paper is not "as above":
+that step is not stated, and the reference goes in `protocol_citation`.
+
+**Stated not done.** "No blocking step was used": set `stated: true` and
+`stated_not_done: true` on the entry.
+
+**Withheld.** When the text gives a reason for not giving a value ("dilutions are
+proprietary"), set `withheld: true` and put the reason in `raw`.
+
+Step by step:
+
+- `fixation`: `agent` (`pfa`, `formalin_nbf`, `methanol`, `acetone`, `glutaraldehyde`,
+  `commercial_kit`, `none`, `other`), `percent`, `time_min`, `temp_c`. "Formalin-fixed,
+  paraffin-embedded" names a fixative. A named fix/perm kit (BD Cytofix/Cytoperm,
+  eBioscience Foxp3 buffer set) is `commercial_kit` in both fixation and
+  permeabilization. A bare "fixation buffer" with no product name is `other`.
+- `retrieval`: `method` (`hier`, `pier`, `none`, `other`; write `hier` only when the text
+  says heat-induced or HIER; otherwise leave null and give the buffer and temperature),
+  `buffer` (`citrate`, `edta`, `tris_edta`, `tris`, `proprietary` for a named commercial
+  solution whose composition is not given, `other`), `ph`, `time_min`, `temp_c`, `device`.
+- `permeabilization`: `agent` (`triton_x100`, `tween20`, `saponin`, `digitonin`,
+  `methanol`, `commercial_kit`, `none`, `other`), `percent`, `time_min`.
+- `blocking`: `agent` (`normal_serum`, `bsa`, `milk`, `casein`, `commercial_block`,
+  `fc_block`, `other`), `serum_host`, `percent`, `time_min`, `temp_c`. A named product
+  ("Dako Protein Block") names the agent. **A peroxidase quench is not blocking**: if the
+  only thing called blocking is hydrogen peroxide, record it in `peroxidase_quench` and
+  leave `blocking` not stated. In flow cytometry, protein in the staining buffer ("stained
+  in PBS with 2% FBS") counts as blocking with `agent` and no time, unless a separate
+  blocking step is described.
+- `primary_incubation`, `secondary_incubation`: `time_min`, `temp_c`, `temp_on_ice`,
+  `alternatives`. A dilution alone does not describe an incubation; dilutions belong to
+  the antibody.
+- `washes`: `buffer` (`pbs`, `pbst`, `tbs`, `tbst`, `other`), `repeats`, `time_min`,
+  `stage` (`pre_primary`, `post_primary`, `post_secondary`, `unspecified`). If several
+  washes are described, record the one after the primary antibody first, and the others
+  as further entries with their stage.
+- `detection`: `value` (`dab`, `fluorescent`, `ecl`, `near_infrared` for LI-COR, Odyssey
+  or IRDye, `ap_fast_red`, `proprietary` for a named detection system whose chromogen is
+  not stated, `other`). "HRP-conjugated secondary" names the enzyme, not the readout:
+  write `value: null` and the words in `raw`, and write `ecl` only when the text names a
+  chemiluminescent substrate or the word ECL. **Flow cytometry has no detection step**:
+  leave it not stated and record each conjugate on its antibody.
+- `section_thickness`: `section_um`.
+- `peroxidase_quench`: `agent`, `percent`, `time_min`. Melanin bleaching is not a
+  peroxidase quench.
+- `biotin_block`: `agent`, `time_min`.
+- `autofluorescence_quench`: `agent`. Sudan Black, TrueBlack, TrueVIEW, cupric sulfate,
+  borohydride, photobleaching, or a stated autofluorescence subtraction. **An antifade
+  mountant (ProLong, Vectashield, Fluoromount, Mowiol) is not a quench.**
+
+## Sample
+
+`sample.prep_type`: `ffpe`, `frozen_fixed`, `frozen_fresh`, `tissue_section_unspecified`
+(a section whose embedding is never stated), `tissue_microarray`, `archival_clinical`,
+`cultured_cells`, `cell_suspension` (dissociated cells stained in a tube), `whole_blood`,
+`organoid`, `tissue_lysate`, `whole_mount`, `other`. You may take it from anywhere in the
+given text (a cell-culture paragraph earlier in the Methods counts); add a note starting
+`[JUDGEMENT]` when you do. Also `species` and `tissue` in the paper's words.
+
+## Outsourced
+
+`outsourced`: when someone or something outside the authors ran the stain. `kind` is a
+list of `core_facility`, `cro` (contract research company), `automated_platform`
+(Ventana, Leica Bond, Dako Autostainer, run "per the manufacturer's instructions"),
+`vendor_kit`, `clinical_routine` (abstracted from a pathology report). Name the
+`provider`. Still record every condition the text does give: the flag is not a
+substitute for reading.
+
+## Antibodies
+
+`antibodies` holds the whole panel: every antibody, and every other staining reagent that
+shares an incubation with them, each with `reagent_class` (`antibody`, `multimer`,
+`streptavidin`, `viability_dye`, `lectin`, `labelled_ligand`, `probe`, `tracer`,
+`dna_dye`, `other`). Look in the Methods text, in antibody or key-resources tables, and in
+supplementary tables if given.
+
+- `role`: `primary`, `secondary`, or `blocking` (an Fc block or similar that detects
+  nothing). A streptavidin conjugate detecting a biotinylated primary is a `secondary`.
+- `target` as printed. If the text gives no target for a primary, write null and set
+  `target_not_stated: true`. A secondary may have no target ("Alexa Fluor-conjugated
+  secondary antibodies (Invitrogen), 1:400") and may even have no identifier at all ("then
+  incubated with secondary antibody for 1 hour"): record it anyway with its quotation.
+- `app`: the technique the text says it was used for, or null with
+  `app_assignment: "not_stated"`. Do not infer.
+- `vendor` (commercial suppliers only), `catalogue`, `clone`, `lot`, `rrid` (from
+  `<rrids_found>` only), `host`, `provenance` (`commercial`, `gift` for "kindly provided
+  by", `in_house` for made by the authors, `unstated`).
+- `conjugate` as printed ("PE/Cy7", "Alexa Fluor 647", "HRP", "biotin") and
+  `conjugate_type` (`fluorochrome`, `metal`, `enzyme`, `biotin`, `oligo`, `other`), null
+  when not stated. Record it even when it looks redundant with the name.
+- `dilution`: `raw` as printed, and `ratio` (the N of 1:N) or `ug_ml` or `ul_per_test` or
+  `ug_per_million_cells`, whichever the text gives. "Titrated" or "optimal concentration"
+  with no number is not a dilution: write it in `raw` and leave the numbers null.
+- `variant_label`: the `label` of the variant it belongs to, or null for the first
+  protocol.
+- An antibody offered as one or the other ("from CST or Abcam") is two rows; add a note.
+  An antibody listed twice identically is one row.
+- Evidence: a sentence goes in `source_sentence`. A row rebuilt from a table goes in
+  `table_row`, as the cells joined by " | " exactly as they appear in the table line. Give
+  one of the two, never both.
+
+## Also record
+
+- `protocol_citation`: when the text points to a protocol elsewhere. `kind` is
+  `protocol_resource` (protocols.io, Bio-protocol, Nature Protocols, STAR Protocols,
+  JoVE), `paper_reference` ("as previously described (25)"; put "(25)" in
+  `reference`), or `supplied_here` (the paper's own full protocol as supplementary
+  material).
+- `supplementary_referenced`: `true` when the text says conditions are in supplementary
+  material that is not part of the text you were given.
+- `notes`: anything ambiguous you resolved or could not, each starting with `[NOTE]`,
+  `[JUDGEMENT]` or `[VOCAB]` (a reagent or method with no fitting token).
+
+## Before you return
+
+- Every technique the text uses has an entry, with an `anchor_sentence`.
+- Every step is present in every entry, absent ones as `"stated": false`.
+- Every stated entry has a `source_sentence` copied exactly from the text.
+- No value comes from general knowledge of how staining is usually done.
+- No RRID outside `<rrids_found>`; every identifier copied character for character.

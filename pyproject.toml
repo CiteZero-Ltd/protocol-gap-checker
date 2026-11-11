@@ -13,10 +13,13 @@ license-files = ["LICENSE", "LICENSE-DATA", "DCO"]
 authors = [{ name = "Amit Benbenishty" }]
 dependencies = [
   "pyyaml>=6.0",
+  "defusedxml>=0.7",  # user-supplied XML reaches a hosted server
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+pdf = ["pdfplumber>=0.11"]          # MIT
+pymupdf = ["pymupdf>=1.24"]        # AGPL; commercial licences from Artifex
+dev = ["pytest>=8", "pdfplumber>=0.11", "pymupdf>=1.24"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/protocol_gap_checker"]

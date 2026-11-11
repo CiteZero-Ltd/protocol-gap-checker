@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic test article written for this repository. Not taken from any paper. -->
+<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article">
+  <front><article-meta><title-group><article-title>A synthetic article</article-title></title-group></article-meta></front>
+  <body>
+    <sec sec-type="intro"><title>Introduction</title><p>Background that must not be read.</p></sec>
+    <sec sec-type="results"><title>Results</title><p>Immunoblotting showed a band (<xref ref-type="fig" rid="f1">Fig. 1</xref>).</p></sec>
+    <sec><title>Methods</title>
+      <sec><title>Western blotting</title>
+        <p>Lysates were separated by SDS-PAGE and transferred to PVDF membranes. Membranes were blocked in 5% non-fat milk in TBST for 1 h at room temperature and incubated overnight at 4 °C with anti-Example (Acme, ab00001, 1:1000)<fn><p>footnote text</p></fn>.</p>
+        <p>Signal was developed with ECL.</p>
+      </sec>
+      <sec><title>Immunohistochemistry</title>
+        <p>Formalin-fixed, paraffin-embedded sections (4 µm) were stained on an automated platform according to the manufacturer's instructions.</p>
+      </sec>
+    </sec>
+    <sec sec-type="supplementary-material"><title>Supplementary Material</title>
+      <supplementary-material id="s1"><label>Supplementary Methods</label><media xlink:href="supp_methods.docx"/></supplementary-material>
+    </sec>
+  </body>
+  <back>
+    <table-wrap id="t1"><label>Table 1</label><caption><p>Antibodies used in this study.</p></caption>
+      <table><thead><tr><th>Target</th><th>Supplier</th><th>Catalogue</th><th>Dilution</th></tr></thead>
+        <tbody><tr><td>Example</td><td>Acme</td><td>ab00001</td><td>1:1000</td></tr></tbody></table>
+    </table-wrap>
+    <table-wrap id="t2"><label>Table 2</label><caption><p>Primer sequences.</p></caption>
+      <table><tbody><tr><td>GAPDH</td><td>ACGT</td></tr></tbody></table>
+    </table-wrap>
+  </back>
+</article>

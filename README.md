@@ -9,6 +9,20 @@ immunofluorescence, immunocytochemistry and flow cytometry.
 
 > **Status: in development. Not yet released.** Nothing here has been validated.
 
+## Input
+
+- **PMC article XML (best).** The Methods sections and antibody tables are read from the
+  article's structure.
+- **PDF.** Read with pdfplumber (MIT) by default, or PyMuPDF (AGPL) if installed and
+  chosen. On four trial papers the PDF route kept 65-85% of the staining sentences
+  intact, against the XML. PDF fonts can store symbols wrongly (µ read as m, ° lost), so
+  check any value with a unit against the paper.
+- **Plain text**, pasted or in a file.
+- Supplementary methods can be added as further files. If the article refers to
+  supplementary material you did not supply, the result says so: steps described there
+  will show as possible gaps.
+- Figure legends are not read in v0.1.
+
 ## What the output means
 
 - **Possible gap.** The checker did not find a step that the completeness rule
