@@ -9,6 +9,18 @@ immunofluorescence, immunocytochemistry and flow cytometry.
 
 > **Status: in development. Not yet released.** Nothing here has been validated.
 
+## Use
+
+```bash
+pip install -e ".[pdf]"          # from a checkout; PyMuPDF instead: ".[pymupdf]"
+gapcheck check article.xml       # or .pdf, or .txt
+gapcheck check article.xml --supplement supplementary_methods.txt --json result.json
+```
+
+Credentials: set `ANTHROPIC_API_KEY`, or sign in once with the `ant` command-line tool
+(`ant auth login`). The default model is Claude Opus 5.5 (`--model` to change). One
+paper takes about two minutes; on four trial papers a check cost US$0.30-0.60.
+
 ## Input
 
 - **PMC article XML (best).** The Methods sections and antibody tables are read from the
@@ -50,9 +62,10 @@ editable file, so you can see and change exactly what is being asked of a protoc
 
 **Command-line tool**
 
-- **With a hosted model (for example Anthropic's Claude):** the text you give the tool,
-  plus the tool's fixed instructions, is sent over HTTPS to that model provider, using
-  your own API key. Nothing else is sent. How long the provider keeps it is set by
+- **With a hosted model (for example Anthropic's Claude):** the Methods text the tool
+  extracted from your file, the list of antibody RRIDs found in it, and the tool's fixed
+  instructions (`prompts/`) are sent over HTTPS to that model provider, using your own
+  API key or sign-in. Nothing else is sent: not the rest of your file, not its name. How long the provider keeps it is set by
   your agreement with that provider, not by this tool.
 - **With a local model (for example through Ollama on your own computer):** nothing
   leaves your machine.

@@ -1,0 +1,15 @@
+# Walkthrough questions, one per step, asked for each possible gap. Licence: CC BY 4.0.
+# Plain questions an author can answer to close the gap. Edit freely.
+
+fixation: "How was the sample fixed: which fixative, at what concentration, for how long and at what temperature?"
+retrieval: "Was antigen retrieval done? If so, by heat or enzyme, in which buffer and pH, for how long and at what temperature?"
+permeabilization: "How were the cells permeabilised: which agent, at what concentration and for how long?"
+blocking: "How was non-specific binding blocked: which agent (and serum species), at what concentration, for how long and at what temperature?"
+primary_incubation: "How long, and at what temperature, was the primary antibody incubated?"
+secondary_incubation: "Which secondary antibody was used, and how long and at what temperature was it incubated?"
+washes: "How were unbound antibodies washed off: which buffer, how many washes, and for how long each?"
+detection: "What produced the signal: which chromogen or substrate (for example DAB or ECL), fluorophore, or scanner?"
+section_thickness: "How thick were the sections, in micrometres?"
+peroxidase_quench: "Was endogenous peroxidase quenched before the DAB step (for example hydrogen peroxide, at what concentration and for how long)?"
+biotin_block: "Was endogenous biotin blocked before biotin or streptavidin detection?"
+autofluorescence_quench: "Was tissue autofluorescence quenched or subtracted (for example Sudan Black or TrueBlack)?"

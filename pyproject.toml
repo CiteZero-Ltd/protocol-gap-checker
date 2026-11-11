@@ -12,8 +12,10 @@ license = "AGPL-3.0-or-later"
 license-files = ["LICENSE", "LICENSE-DATA", "DCO"]
 authors = [{ name = "Amit Benbenishty" }]
 dependencies = [
+  "anthropic>=2.8",
   "pyyaml>=6.0",
   "defusedxml>=0.7",  # user-supplied XML reaches a hosted server
+  "jsonschema>=4",
 ]
 
 [project.optional-dependencies]
@@ -21,11 +23,15 @@ pdf = ["pdfplumber>=0.11"]          # MIT
 pymupdf = ["pymupdf>=1.24"]        # AGPL; commercial licences from Artifex
 dev = ["pytest>=8", "pdfplumber>=0.11", "pymupdf>=1.24"]
 
+[project.scripts]
+gapcheck = "protocol_gap_checker.cli:main"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/protocol_gap_checker"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "config" = "protocol_gap_checker/_config"
+"prompts" = "protocol_gap_checker/_prompts"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

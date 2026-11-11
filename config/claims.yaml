@@ -1,0 +1,25 @@
+# Which item types may say "missing". Licence: CC BY 4.0.
+#
+# Written ONLY by the evaluation harness, after Amit and Rami sign off. An item type is a
+# technique x step (for example "WB.blocking"), measured for one model and prompt.
+#
+# The bar (decided 10 Nov 2026), against the human coding:
+#   precision of "not stated / not specified" >= 0.90, lower 95% CI bound >= 0.80
+#   recall >= 0.70
+#   at least 30 human-coded cases
+#   human-computer agreement (kappa) not worse than human-human on the double-coded papers
+#
+# Until an item type is listed under `measured`, output says "possible gap".
+
+bar:
+  precision_min: 0.90
+  precision_ci_lower_min: 0.80
+  recall_min: 0.70
+  n_min: 30
+  kappa_not_worse_than_human_human: true
+
+measured: {}
+# Example of an entry the harness would write:
+#   claude-opus-5-5|methods-extract-v1:
+#     WB.blocking: {precision: 0.94, ci_lower: 0.86, recall: 0.81, n: 52,
+#                   ground_truth_sha256: "...", signed_off: "2026-12-..."}

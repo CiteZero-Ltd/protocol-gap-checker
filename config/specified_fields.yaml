@@ -1,0 +1,41 @@
+# What makes a stated step "specified" (outcome 2) rather than "named only" (outcome 1).
+# Licence: CC BY 4.0 (see LICENSE-DATA).
+#
+# Source: human coding guide v1.0, section 5.3 ("any one of the listed details is enough").
+# A step that is stated with none of its fields filled is named only. Section thickness has
+# no named-only reading: stated without a number counts as not stated (guide 5.3).
+#
+# PROVENANCE: the audit's own list lived in normalize.py, which this repository does not
+# have. Rami to confirm this matches it.
+
+fixation: [agent, percent, time_min, temp_c]
+retrieval: [method, buffer, ph, time_min, temp_c]
+permeabilization: [agent, percent, time_min]
+blocking: [agent, percent, time_min, serum_host]
+primary_incubation: [time_min, temp_c, temp_on_ice, alternatives]
+secondary_incubation: [time_min, temp_c, temp_on_ice, alternatives]
+washes: [buffer, repeats, time_min]
+detection: [value]
+section_thickness: [section_um]
+# information-only steps
+peroxidase_quench: [agent, percent, time_min]
+biotin_block: [agent, time_min]
+autofluorescence_quench: [agent]
+
+no_named_only: [section_thickness]
+
+# Prep types -> the coding guide's sample categories (used for "tissue only" steps).
+sample_from_prep_type:
+  ffpe: tissue_slices
+  frozen_fixed: tissue_slices
+  frozen_fresh: tissue_slices
+  tissue_section_unspecified: tissue_slices
+  tissue_microarray: tissue_slices
+  archival_clinical: tissue_slices
+  whole_mount: tissue_slices
+  cultured_cells: cultured_cells
+  organoid: cultured_cells
+  cell_suspension: cells_in_suspension
+  whole_blood: cells_in_suspension
+  tissue_lysate: protein_extract
+  other: other

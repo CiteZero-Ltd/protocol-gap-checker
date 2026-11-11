@@ -32,7 +32,7 @@ completeness.
    that does not occur in the text is discarded by the program, and the value with it.
 4. **Identifiers are copied exactly or not at all.** Catalogue numbers, clones and lot
    numbers exactly as printed, typos included. RRIDs only from `<rrids_found>`: if an
-   RRID is not in that list, write null.
+   RRID is not in that list, write `""`.
 5. **Do not convert dilutions.** Record a ratio as a ratio and a concentration as a
    concentration. Without the stock concentration a conversion is a guess.
 6. **Do not infer the technique.** If the text does not say an antibody was used for IHC,
@@ -68,6 +68,11 @@ sample, the platform).
 - Running the same stain for analysis and then sorting is ONE protocol.
 - A different fixation, retrieval, blocking or detection for some antibodies, or a second
   kind of sample stained differently, is a variant.
+- **Create a variant only when the text states at least one condition that differs** from
+  the first protocol. A sentence that only says a blot or stain was done (for example in
+  an immunoprecipitation or animal section), with no conditions of its own, is not a
+  variant: it is the same technique, already covered by the first protocol. Mention it
+  in `notes` instead.
 - `inherits_base`: `true` only when the text says the steps it does not restate follow
   the first protocol ("a similar protocol was used, without the RBC lysis step"). Quote
   that sentence in `inherits_sentence`. Otherwise `false`, whether the variant is fully
@@ -87,16 +92,23 @@ text describes several of that step: a flow protocol with a tetramer incubation,
 surface incubation and an intracellular incubation has three `primary_incubation`
 entries; a fix, stain, re-fix protocol has two `fixation` entries.
 
+**A step mentioned without any detail is still stated.** "Followed by secondary antibodies
+for detection", "sections were blocked", "after washing": give one entry with `raw` and
+`source_sentence` and every other field `""`. The program records it as named only.
+
 Each entry has `raw` (the paper's own words for this step, carrying its cue word: "3%
 BSA", not "the blocking step"), `source_sentence` (the whole sentence quoted exactly),
-and whichever fields the text gives. Leave a field null when the text does not give it.
-Numeric fields must be readable in `raw`.
+and whichever fields the text gives. **Every field must be present: write `""` (an empty
+string) for any field the text does not give**, and `false` for a flag that does not apply.
+Never guess a value. Write numbers as text: `"60"`, `"0.3"`.
+Numeric fields must be readable in `raw`. A stated range is written as printed
+("98-100"), never averaged.
 
 **Units.** `time_min` in minutes ("overnight" is 960, keep "overnight" in `raw`);
 `temp_c` in °C ("room temperature" and "RT" are 20, keep the words in `raw`); `percent`
 as printed, without converting w/v and v/v; `ph`; `section_um` in µm.
 
-**"On ice" is not 4 °C.** Leave `temp_c` null and set `temp_on_ice: true`.
+**"On ice" is not 4 °C.** Write `temp_c: ""` and set `temp_on_ice: true`.
 
 **Two options stated are an alternative, not a mixture.** "2 h at RT or overnight at
 4 °C" goes in `alternatives` as two entries, each with its own time and temperature.
@@ -123,7 +135,7 @@ Step by step:
   eBioscience Foxp3 buffer set) is `commercial_kit` in both fixation and
   permeabilization. A bare "fixation buffer" with no product name is `other`.
 - `retrieval`: `method` (`hier`, `pier`, `none`, `other`; write `hier` only when the text
-  says heat-induced or HIER; otherwise leave null and give the buffer and temperature),
+  says heat-induced or HIER; otherwise write `""` and give the buffer and temperature),
   `buffer` (`citrate`, `edta`, `tris_edta`, `tris`, `proprietary` for a named commercial
   solution whose composition is not given, `other`), `ph`, `time_min`, `temp_c`, `device`.
 - `permeabilization`: `agent` (`triton_x100`, `tween20`, `saponin`, `digitonin`,
@@ -145,7 +157,7 @@ Step by step:
 - `detection`: `value` (`dab`, `fluorescent`, `ecl`, `near_infrared` for LI-COR, Odyssey
   or IRDye, `ap_fast_red`, `proprietary` for a named detection system whose chromogen is
   not stated, `other`). "HRP-conjugated secondary" names the enzyme, not the readout:
-  write `value: null` and the words in `raw`, and write `ecl` only when the text names a
+  write `value: ""` and put the words in `raw`, and write `ecl` only when the text names a
   chemiluminescent substrate or the word ECL. **Flow cytometry has no detection step**:
   leave it not stated and record each conjugate on its antibody.
 - `section_thickness`: `section_um`.
@@ -172,7 +184,8 @@ list of `core_facility`, `cro` (contract research company), `automated_platform`
 (Ventana, Leica Bond, Dako Autostainer, run "per the manufacturer's instructions"),
 `vendor_kit`, `clinical_routine` (abstracted from a pathology report). Name the
 `provider`. Still record every condition the text does give: the flag is not a
-substitute for reading.
+substitute for reading. A variant has its own `outsourced`: put the flag on the
+protocol(s) the outsourcing applies to, not on the first protocol by default.
 
 ## Antibodies
 
@@ -184,22 +197,22 @@ supplementary tables if given.
 
 - `role`: `primary`, `secondary`, or `blocking` (an Fc block or similar that detects
   nothing). A streptavidin conjugate detecting a biotinylated primary is a `secondary`.
-- `target` as printed. If the text gives no target for a primary, write null and set
+- `target` as printed. If the text gives no target for a primary, write `target: ""` and set
   `target_not_stated: true`. A secondary may have no target ("Alexa Fluor-conjugated
   secondary antibodies (Invitrogen), 1:400") and may even have no identifier at all ("then
   incubated with secondary antibody for 1 hour"): record it anyway with its quotation.
-- `app`: the technique the text says it was used for, or null with
+- `app`: the technique the text says it was used for; if it does not say, write `app: ""` and set
   `app_assignment: "not_stated"`. Do not infer.
 - `vendor` (commercial suppliers only), `catalogue`, `clone`, `lot`, `rrid` (from
   `<rrids_found>` only), `host`, `provenance` (`commercial`, `gift` for "kindly provided
   by", `in_house` for made by the authors, `unstated`).
 - `conjugate` as printed ("PE/Cy7", "Alexa Fluor 647", "HRP", "biotin") and
-  `conjugate_type` (`fluorochrome`, `metal`, `enzyme`, `biotin`, `oligo`, `other`), null
+  `conjugate_type` (`fluorochrome`, `metal`, `enzyme`, `biotin`, `oligo`, `other`), `""`
   when not stated. Record it even when it looks redundant with the name.
 - `dilution`: `raw` as printed, and `ratio` (the N of 1:N) or `ug_ml` or `ul_per_test` or
   `ug_per_million_cells`, whichever the text gives. "Titrated" or "optimal concentration"
-  with no number is not a dilution: write it in `raw` and leave the numbers null.
-- `variant_label`: the `label` of the variant it belongs to, or null for the first
+  with no number is not a dilution: write it in `raw` and leave the numbers `""`.
+- `variant_label`: the `label` of the variant it belongs to; `""` for the first
   protocol.
 - An antibody offered as one or the other ("from CST or Abcam") is two rows; add a note.
   An antibody listed twice identically is one row.

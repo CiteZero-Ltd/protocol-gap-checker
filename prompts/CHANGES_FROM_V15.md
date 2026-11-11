@@ -62,6 +62,7 @@ and to drop what only served the corpus.
 | Change | Why |
 |---|---|
 | Each step is `{"stated": bool, "entries": [...]}` instead of an object or a list | One shape for every step lets the response be held to a strict JSON schema, so the reply cannot drift. A single entry is the old object; several are the old list. Absence is still explicit (`stated: false`). |
+| Every field is always present; a value the text does not give is `""`, numbers are written as text | The API's strict-schema mode allows at most 16 nullable and 24 optional fields; this reply has hundreds. With every field required the reply's shape is guaranteed. The program turns `""` back into "not given". Absence of a step is still always explicit (`stated: false`). |
 | New `anchor_sentence` per technique | The decided evidence rule: a finding about an absent step quotes the sentence that establishes the protocol. v15 had no field for it. |
 | New `as_above` and `as_above_source_sentence` on an entry | The coding guide counts "washed as above" as described, and the spec requires such values to be marked inherited. v15 handled inheritance only between variants of one technique. |
 | New `stated_not_done` on an entry | The coding guide's code X ("no blocking step was used"). v15 expressed it as a `none` token in some fields only. |

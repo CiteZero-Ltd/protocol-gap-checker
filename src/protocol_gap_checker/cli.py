@@ -1,0 +1,114 @@
+# Copyright (C) 2026 Amit Benbenishty
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""gapcheck: possible gaps in the antibody-staining conditions of a Methods text.
+
+    gapcheck check article.xml [--supplement supp_methods.txt ...] [--json result.json]
+
+Nothing is written to disk unless --json or --save-reply is given.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import textwrap
+
+from .assemble import assemble
+from .ingest import load
+from .reader import DEFAULT_MODEL, PROMPT_ID, call_model
+
+STEP_LABEL = {
+    "fixation": "Fixation", "retrieval": "Antigen retrieval", "permeabilization": "Permeabilisation",
+    "blocking": "Blocking", "primary_incubation": "Primary incubation",
+    "secondary_incubation": "Secondary incubation", "washes": "Washes", "detection": "Detection",
+    "section_thickness": "Section thickness",
+}
+OUTCOME = {0: "not found", 1: "named only", 2: "specified", "X": "stated not done"}
+
+
+def _wrap(s: str, indent: str = "      ") -> str:
+    return textwrap.fill(s, width=100, initial_indent=indent, subsequent_indent=indent)
+
+
+def render(result: dict, reply_meta: dict) -> str:
+    out = []
+    out.append(f"Possible gaps in antibody-staining Methods  (rule {result['rule_id']}, "
+               f"model {reply_meta['model_served']}, prompt {PROMPT_ID})")
+    out.append("No item type has measured accuracy yet: every finding is a POSSIBLE gap, to check.\n")
+    for p in result["protocols"]:
+        label = f" ({p['label']})" if p["label"] else ""
+        inh = f", follows {p['inherits_from']}" if p.get("inherits_from") and p.get("inherits_evidence") else ""
+        out.append(f"{p['protocol_id']}  {p['technique']}{label}{inh}   sample: {p['prep_type']['value'] or 'not stated'}")
+        out.append(_wrap(f"anchor: \"{p['anchor']['quote']}\""))
+        if p.get("outsourced"):
+            o = p["outsourced"]
+            out.append(_wrap(f"run by: {', '.join(o['kinds'])} ({o.get('provider') or 'not named'}). "
+                             "Conditions may live in the provider's or instrument's protocol rather than "
+                             "in the paper; they still count as not stated here."))
+            out.append(_wrap(f"outsourced: \"{o['evidence']['quote']}\""))
+        for s, lab in STEP_LABEL.items():
+            st = p["steps"][s]
+            if not st.get("applicable"):
+                continue
+            mark = {"pass": "ok ", "possible_gap": "GAP"}[st["rule_result"]]
+            prov = f" [{st['provenance']}]" if st["provenance"] == "inherited" else ""
+            ess = " *" if st.get("essential") else ""
+            out.append(f"   {mark} {lab:<22}{OUTCOME[st['outcome']]}{prov}{ess}")
+        out.append("")
+    if result["findings"]:
+        out.append("Findings (each with the sentence(s) it rests on)")
+        for f in result["findings"]:
+            out.append(f"  {f['id']} {f['protocol_id']}: {f['message']}")
+            for e in f["evidence"]:
+                q = e.get("quote") or e.get("table_row")
+                out.append(_wrap(f"{e['role']}: \"{q}\""))
+            if f.get("question"):
+                out.append(_wrap(f"ask: {f['question']}"))
+        out.append("")
+    for i in result["also_worth_stating"]:
+        out.append(f"  info {i['protocol_id']}: {i['message']}")
+    if result["dropped"]:
+        out.append(f"\n{len(result['dropped'])} item(s) dropped because their quotation or identifier "
+                   "was not found in the text (see --json for the list).")
+    for n in result["notes"]:
+        out.append(_wrap(f"note: {n}", "  "))
+    out.append("\n* essential step under the rule. The essential-step list is an analytic choice, not a standard.")
+    return "\n".join(out)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="gapcheck", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("check", help="check one article file")
+    c.add_argument("file", help="PMC XML (.xml/.nxml), PDF, or plain text")
+    c.add_argument("--supplement", action="append", default=[], help="supplementary methods file (repeatable)")
+    c.add_argument("--model", default=DEFAULT_MODEL)
+    c.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
+    c.add_argument("--json", metavar="PATH", help="also write the full result as JSON to PATH")
+    c.add_argument("--save-reply", metavar="PATH", help="write the raw model reply to PATH (debugging)")
+    args = ap.parse_args(argv)
+
+    doc = load(args.file, args.supplement)
+    reply, rrids = call_model(doc, model=args.model, effort=args.effort)
+    meta = {"model_requested": reply.model_requested, "model_served": reply.model_served,
+            "fallback_used": reply.fallback_used, "stop_reason": reply.stop_reason, "usage": reply.usage}
+    if args.save_reply:
+        with open(args.save_reply, "w", encoding="utf-8") as fh:
+            json.dump({"meta": meta, "data": reply.data}, fh, indent=1, ensure_ascii=False)
+    if reply.error:
+        print(f"gapcheck: {reply.error}", file=sys.stderr)
+        return 2
+    result = assemble(reply.data, doc, rrids, f"{reply.model_served}|{PROMPT_ID}")
+    result["model"] = meta
+    result["prompt_id"] = PROMPT_ID
+    print(render(result, meta))
+    if args.json:
+        with open(args.json, "w", encoding="utf-8") as fh:
+            json.dump(result, fh, indent=1, ensure_ascii=False)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
