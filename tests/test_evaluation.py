@@ -241,3 +241,72 @@ def test_results_folder_inside_repository_is_refused(tmp_path):
     repo = Path(__file__).resolve().parents[1]
     assert inside_repository(repo / "out")
     assert not inside_repository(tmp_path)
+
+
+# --- the guided form's CSV export (A-0030) ------------------------------------------------
+CSV_HEAD = ["Paper ID", "Coder", "Technique", "Sample", "Mode", *STEP_COLUMNS, "Seconds"]
+
+
+def form_csv(folder: Path, name: str, rows: list[tuple], head=CSV_HEAD) -> Path:
+    """rows: (paper, coder, technique, mode, {step: code}). Written as Excel would, with a BOM."""
+    import csv
+    folder.mkdir(parents=True, exist_ok=True)
+    p = folder / name
+    with p.open("w", newline="", encoding="utf-8-sig") as fh:
+        w = csv.writer(fh)
+        w.writerow(head)
+        for paper, coder, tech, mode, codes in rows:
+            w.writerow([paper, coder, tech, "tissue slices", mode]
+                       + [codes.get(step, "NA") for step in STEP_COLUMNS.values()] + ["1800"])
+    return p
+
+
+def test_form_csv_reads_codes_maps_flow_and_leaves_out_verify_rows(tmp_path):
+    p = form_csv(tmp_path / "toy_truth", "blind30_AB_2026-11-20.csv", [
+        ("PAPER1", "AB", "WB", "blind", {"blocking": "2", "washes": "0", "detection": "1", "fixation": "NA"}),
+        ("PAPER1", "AB", "flow cytometry", "blind", {"blocking": "X", "washes": ""}),
+        ("PAPER2", "AB", "IHC", "verify", {"blocking": "2"}),
+        ("EXAMPLE-1", "AB", "WB", "blind", {}),
+    ])
+    t = load_truth([p], allow_synthetic=True)
+    assert [(c.paper, c.technique, c.coder) for c in t.codings] == [("PAPER1", "WB", "AB"), ("PAPER1", "FACS", "AB")]
+    wb_, facs = t.codings
+    assert wb_.steps["blocking"] == 2 and wb_.steps["washes"] == 0 and wb_.steps["fixation"] is None
+    assert facs.steps["blocking"] == "X" and "washes" not in facs.steps
+    assert any("'Washes' left blank" in w for w in t.warnings)
+    assert any("1 verification-mode row(s) left out" in w for w in t.warnings)
+
+
+def test_form_csv_coder_and_mode_from_file_name_other_tables_skipped(tmp_path):
+    d = tmp_path / "toy_truth"
+    d.mkdir(parents=True)
+    steps = ",".join(STEP_COLUMNS)
+    (d / "blind30_RB_2026-11-20.csv").write_text(   # no Coder or Mode column: both come from the name
+        f"Paper ID,Technique,Sample,{steps}\nP1,WB,protein extract,NA,NA,NA,1,2,2,0,2,NA\n", encoding="utf-8")
+    form_csv(d, "verify_batch1_AB_2026-11-20.csv", [("P2", "AB", "WB", "", {"blocking": "2"})])
+    (d / "blind30_RB_2026-11-20_antibodies.csv").write_text("Paper ID,Target\nP1,Ki-67\n", encoding="utf-8")
+    t = load_truth([d], allow_synthetic=True)   # a folder: every .csv in it
+    assert [(c.paper, c.coder) for c in t.codings] == [("P1", "RB")]
+    assert any("not a Protocols export" in w for w in t.warnings)
+    assert any("verify_batch1" in w and "left out" in w for w in t.warnings)
+
+
+def test_form_csv_synthetic_refused_and_consensus_scored(tmp_path):
+    p = form_csv(tmp_path / "toy_truth", "blind30_AA_x.csv", [("P1", "AA", "WB", "blind", {"blocking": "0"})])
+    with pytest.raises(SyntheticTruthRefused):
+        load_truth([p])
+    q = form_csv(tmp_path / "elsewhere", "x.csv", [("P1", "AA", "WB", "synthetic", {"blocking": "0"})])
+    with pytest.raises(SyntheticTruthRefused):
+        load_truth([q])
+    # two coders disagree on blocking; the consensus row in the same file decides it
+    r = form_csv(tmp_path / "toy_truth", "double.csv", [
+        ("P1", "AA", "WB", "blind", {"blocking": "0", "washes": "2", "detection": "2"}),
+        ("P1", "BB", "WB", "blind", {"blocking": "2", "washes": "2", "detection": "2"}),
+        ("P1", "consensus", "WB", "blind", {"blocking": "0", "washes": "2", "detection": "2"}),
+    ])
+    truth = load_truth([r], allow_synthetic=True)
+    assert sorted(c.coder for c in truth.codings) == ["AA", "BB", "consensus"]
+    meta = {"model_key": "test-model|methods-extract-v1", "rule_ids": ["completeness-2026-09-29"], "files": {}}
+    rep = score(truth, {"P1": {1: result({"WB": {"blocking": 0, "washes": 2, "detection": 2}})}}, meta, BAR,
+                load_rule().raw["applicable"])
+    assert rep["items"]["WB.blocking"]["tp"] == 1   # consensus says not stated; the engine flagged it

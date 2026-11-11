@@ -95,13 +95,23 @@ editable file, so you can see and change exactly what is being asked of a protoc
 ## Measuring accuracy
 
 `gapcheck eval` measures the checker against papers coded by people with the study's
-coding guide and workbook (`coding-workbook.xlsx`, one copy per coder). It needs
-`pip install 'protocol-gap-checker[eval]'`. The coded papers and the workbooks stay on
+coding guide. `--truth` takes the CSV export of the guided coding form (one file per
+coder, or a folder of them; a CSV that is not the Protocols table is skipped), or the
+older coding workbook (`coding-workbook.xlsx`, one copy per coder). Workbooks need
+`pip install 'protocol-gap-checker[eval]'`. The coded papers and the coding stay on
 your machine; nothing from them belongs in this repository.
 
+The form's Protocols export has one row per paper and technique, with the columns
+`Paper ID`, `Coder`, `Technique`, `Sample`, `Mode` and one column per step (`Fixation`,
+`Antigen retrieval`, `Permeabilisation`, `Blocking`, `Primary incubation`, `Secondary
+incubation`, `Washes`, `Detection`, `Section thickness`), each coded `0`, `1`, `2`, `X`
+or `NA`. Only blind coding counts: rows whose `Mode` is `verify`, and files named
+`verify_*`, are left out, because verified papers start from a computer's answers.
+Agreed answers for double-coded papers use the coder name `consensus`.
+
 ```
-gapcheck eval run   --truth coder_AB.xlsx --truth coder_RS.xlsx --papers PAPERS/ --out RESULTS/ [--runs 2]
-gapcheck eval score --truth coder_AB.xlsx --truth coder_RS.xlsx --results RESULTS/ --report report.md
+gapcheck eval run   --truth returns/ --papers PAPERS/ --out RESULTS/ [--runs 2]
+gapcheck eval score --truth returns/ --results RESULTS/ --report report.md
 gapcheck eval claims --report report.json --approved-by "Name One" --approved-by "Name Two"
 ```
 

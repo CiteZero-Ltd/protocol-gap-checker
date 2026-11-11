@@ -18,7 +18,7 @@ def add_parser(sub) -> None:
     es = e.add_subparsers(dest="eval_cmd", required=True)
 
     r = es.add_parser("run", help="run the engine on the coded papers (calls the model; costs money)")
-    r.add_argument("--truth", action="append", required=True, help="coding workbook (repeatable, one per coder)")
+    r.add_argument("--truth", action="append", required=True, help="the coding form's CSV export, a folder of exports, or a coding workbook (repeatable)")
     r.add_argument("--papers", required=True, help="folder with <PaperID>.xml/.nxml/.pdf/.txt and <PaperID>_supp* files")
     r.add_argument("--out", required=True, help="folder for result files (outside this repository)")
     r.add_argument("--runs", type=int, default=1, help="runs per paper; 2 or more measures run-to-run agreement")
@@ -30,7 +30,8 @@ def add_parser(sub) -> None:
     add_local_args(r)
 
     s = es.add_parser("score", help="compare saved results with the human coding (no model calls)")
-    s.add_argument("--truth", action="append", required=True)
+    s.add_argument("--truth", action="append", required=True,
+                   help="the coding form's CSV export, a folder of exports, or a coding workbook (repeatable)")
     s.add_argument("--results", required=True)
     s.add_argument("--report", required=True, help="Markdown report path; the JSON report is written beside it")
 
