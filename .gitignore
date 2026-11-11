@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Secrets
+.env
+*.env
+.env.*
+
+# Never commit input texts or outputs: paper text stays on the user's machine.
+cache/
+out/
+trials/
+*.pdf
+*.nxml
+*.xml
+!tests/fixtures/**/*.xml
+*.txt
+!tests/fixtures/**/*.txt
+!requirements*.txt
+
+# OS
+.DS_Store
+Thumbs.db
