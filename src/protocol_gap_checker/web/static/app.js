@@ -58,6 +58,19 @@ async function init() {
       $("privacy-hosted").hidden = true;
     }
     $("form").dataset.local = info.local_credentials ? "1" : "";
+    if (info.local_model) {
+      $("model").textContent = info.model;
+      $("key-field").hidden = true;
+      $("cost").textContent = "It runs on your own model server, so there is no charge; time depends on your hardware.";
+      $("privacy-local").hidden = true;
+      $("privacy-hosted").hidden = true;
+      $("privacy-own-model").hidden = false;
+      $("privacy-own-model").textContent = info.local_model.on_this_computer
+        ? "This page and the model both run on your own computer. Nothing leaves it, and nothing is stored."
+        : `This page runs on your own computer. The extracted Methods text, the RRIDs found in it and the tool's ` +
+          `fixed instructions go to the model server you chose, at ${info.local_model.host}, and nowhere else. ` +
+          "Nothing is stored here.";
+    }
   } catch { /* page still works; the server will say what is missing */ }
 }
 
@@ -77,7 +90,8 @@ async function submit(ev) {
   setBusy(true);
   $("out").hidden = true;
   const t0 = Date.now();
-  const tick = () => { $("status").textContent = `Reading the Methods… ${Math.round((Date.now() - t0) / 1000)} s (about two minutes)`; };
+  const tick = () => { $("status").textContent = `Reading the Methods… ${Math.round((Date.now() - t0) / 1000)} s` +
+    ($("key-field").hidden ? "" : " (about two minutes)"); };
   tick();
   const timer = setInterval(tick, 1000);
   try {

@@ -34,11 +34,13 @@
 
     <fieldset>
       <legend>Model</legend>
-      <label for="key">Anthropic API key</label>
-      <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
-      <p class="hint" id="key-hint">Used for this one check and then dropped. Never stored, never logged.</p>
-      <p class="hint">Model: <span id="model">Claude Opus 5.5</span>. A check takes about two minutes and costs
-        roughly US$0.30–0.60 on your key.</p>
+      <div id="key-field">
+        <label for="key">Anthropic API key</label>
+        <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+        <p class="hint" id="key-hint">Used for this one check and then dropped. Never stored, never logged.</p>
+      </div>
+      <p class="hint">Model: <span id="model">Claude Opus 5.5</span>. <span id="cost">A check takes about two
+        minutes and costs roughly US$0.30–0.60 on your key.</span></p>
     </fieldset>
 
     <details class="privacy">
@@ -51,6 +53,7 @@
         Anthropic, and returns the result. The server keeps no copy, writes no log of your text or key, sets no
         cookie and has no database. To keep your text off this server, run the same page on your own computer:
         <code>gapcheck serve</code>.</p>
+      <p id="privacy-own-model" hidden></p>
     </details>
 
     <div class="actions">

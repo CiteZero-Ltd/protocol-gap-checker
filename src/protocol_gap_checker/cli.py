@@ -3,7 +3,8 @@
 """gapcheck: possible gaps in the antibody-staining conditions of a Methods text.
 
     gapcheck check article.xml [--supplement supp_methods.txt ...] [--json result.json]
-    gapcheck serve [--public]           (the web page, on http://localhost:8765/)
+    gapcheck check article.xml --local qwen3:32b   (a model on this computer; nothing goes to Anthropic)
+    gapcheck serve [--public] [--local MODEL]      (the web page, on http://localhost:8765/)
     gapcheck eval run|score|claims ...   (accuracy against the human coding)
 
 Nothing is written to disk unless --json or --save-reply is given.
@@ -18,7 +19,7 @@ import textwrap
 
 from .assemble import assemble
 from .ingest import load
-from .reader import DEFAULT_MODEL, PROMPT_ID, call_model
+from .reader import DEFAULT_MODEL, PROMPT_ID, LocalModel, LocalModelError, call_model
 
 STEP_LABEL = {
     "fixation": "Fixation", "retrieval": "Antigen retrieval", "permeabilization": "Permeabilisation",
@@ -83,7 +84,10 @@ def check_document(doc, model: str = DEFAULT_MODEL, effort: str = "high", client
                    save_reply: str | None = None) -> tuple[dict | None, dict, str | None]:
     """Read one Document and return (result, model metadata, error). One model call (two if
     the first reply fails validation). Nothing is written unless save_reply is given."""
-    reply, rrids = call_model(doc, model=model, effort=effort, client=client)
+    try:
+        reply, rrids = call_model(doc, model=model, effort=effort, client=client)
+    except LocalModelError as e:
+        return None, {"model_requested": client.model_id}, str(e)
     meta = {"model_requested": reply.model_requested, "model_served": reply.model_served,
             "fallback_used": reply.fallback_used, "stop_reason": reply.stop_reason,
             "attempts": reply.attempts, "usage": reply.usage}
@@ -99,8 +103,32 @@ def check_document(doc, model: str = DEFAULT_MODEL, effort: str = "high", client
 
 
 def check_file(path, supplements=(), model: str = DEFAULT_MODEL, effort: str = "high",
-               save_reply: str | None = None) -> tuple[dict | None, dict, str | None]:
-    return check_document(load(path, list(supplements)), model, effort, save_reply=save_reply)
+               save_reply: str | None = None, client=None) -> tuple[dict | None, dict, str | None]:
+    return check_document(load(path, list(supplements)), model, effort, client=client, save_reply=save_reply)
+
+
+def add_local_args(p) -> None:
+    p.add_argument("--local", metavar="MODEL",
+                   help="use a model on a server you run (Ollama, llama-server, LM Studio, vLLM) instead of "
+                        "Anthropic, e.g. qwen3:32b")
+    p.add_argument("--local-url", metavar="URL", default=None,
+                   help="its OpenAI-compatible address (default $GAPCHECK_LOCAL_URL or http://localhost:11434/v1)")
+
+
+def local_model(args) -> LocalModel | None:
+    """The LocalModel the flags ask for, or None. Says so when text would leave this computer."""
+    if not args.local:
+        if args.local_url:
+            raise SystemExit("gapcheck: --local-url needs --local MODEL.")
+        return None
+    try:
+        lm = LocalModel(args.local, args.local_url)
+    except ValueError as e:
+        raise SystemExit(f"gapcheck: {e}") from None
+    if not lm.on_this_computer:
+        print(f"gapcheck: note: {lm.base_url} is not on this computer; the Methods text will be sent to "
+              f"{lm.host}.", file=sys.stderr)
+    return lm
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -114,11 +142,13 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
     c.add_argument("--json", metavar="PATH", help="also write the full result as JSON to PATH")
     c.add_argument("--save-reply", metavar="PATH", help="write the raw model reply to PATH (debugging)")
+    add_local_args(c)
     sv = sub.add_parser("serve", help="run the web page (on this computer unless --public)")
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8765)
     sv.add_argument("--public", action="store_true",
                     help="for hosting: every check must bring its own API key; this computer's credentials are never used")
+    add_local_args(sv)
     from .evaluation.cli import add_parser as add_eval, main as eval_main
     add_eval(sub)
     args = ap.parse_args(argv)
@@ -126,10 +156,11 @@ def main(argv: list[str] | None = None) -> int:
         return eval_main(args)
     if args.cmd == "serve":
         from .web.app import serve
-        serve(args.host, args.port, args.public)
+        serve(args.host, args.port, args.public, local_model(args))
         return 0
 
-    result, meta, error = check_file(args.file, args.supplement, args.model, args.effort, args.save_reply)
+    result, meta, error = check_file(args.file, args.supplement, args.model, args.effort, args.save_reply,
+                                     client=local_model(args))
     if error:
         print(f"gapcheck: {error}", file=sys.stderr)
         return 2

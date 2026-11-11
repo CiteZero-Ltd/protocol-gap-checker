@@ -26,6 +26,8 @@ def add_parser(sub) -> None:
     r.add_argument("--model", default=None)
     r.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
     r.add_argument("--yes", action="store_true", help="go ahead without the cost prompt")
+    from ..cli import add_local_args
+    add_local_args(r)
 
     s = es.add_parser("score", help="compare saved results with the human coding (no model calls)")
     s.add_argument("--truth", action="append", required=True)
@@ -48,7 +50,7 @@ def main(args) -> int:
     from .truth import load_truth
 
     if args.eval_cmd == "run":
-        from ..cli import check_file
+        from ..cli import check_file, local_model
         from ..reader import DEFAULT_MODEL
         from .run import COST_PER_RUN, execute, inside_repository, plan
 
@@ -64,15 +66,23 @@ def main(args) -> int:
         todo, missing = plan(Path(args.papers), out, ids, args.runs)
         if missing:
             print(f"No file found for {len(missing)} coded paper(s): {', '.join(missing)}")
+        lm = local_model(args)
         lo, hi = COST_PER_RUN
-        print(f"{len(todo)} model call(s) to make, about ${lo * len(todo):.0f}–${hi * len(todo):.0f} "
-              f"at Opus 5.5 / effort high (results already saved are skipped).")
+        if lm:
+            print(f"{len(todo)} model call(s) to make on {lm.model_id} at {lm.host} "
+                  "(results already saved are skipped).")
+        else:
+            print(f"{len(todo)} model call(s) to make, about ${lo * len(todo):.0f}–${hi * len(todo):.0f} "
+                  f"at Opus 5.5 / effort high (results already saved are skipped).")
         if not todo:
             return 0
-        if not args.yes:
+        if not args.yes and not lm:
             if not sys.stdin.isatty() or input("Go ahead? [y/N] ").strip().lower() != "y":
                 print("Stopped. Nothing was sent.")
                 return 1
+        if lm:
+            def check_file(main, supps, model, effort, _f=check_file):
+                return _f(main, supps, model, effort, client=lm)
         failed = execute(todo, out, args.model or DEFAULT_MODEL, args.effort, check_file)
         print(f"Done: {len(todo) - len(failed)} saved, {len(failed)} failed.")
         for f in failed:

@@ -10,6 +10,8 @@ The reply is validated against the schema. If it fails, the model is shown the e
 once and asked again; if it fails again, no result is given (never a partial one).
 
 Credentials: the Anthropic SDK reads ANTHROPIC_API_KEY, or an `ant auth login` sign-in.
+With a LocalModel (reader/local.py) the same text goes to a model server you run instead,
+and nothing goes to Anthropic.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ import jsonschema
 
 from ..ingest.document import Document
 from ..verify import find_rrids
+from .local import LocalModel, Turn
 from .schema import RESPONSE
 
 PROMPT_ID = "methods-extract-v1"
@@ -92,18 +95,10 @@ def _add_usage(total: dict, u) -> None:
         total[k] = (total.get(k) or 0) + (getattr(u, k, None) or 0)
 
 
-def call_model(doc: Document, model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
-               client=None) -> tuple[ModelReply, list[str]]:
-    import anthropic
+def _anthropic_sender(client, model: str, effort: str, system_text: str):
+    system = [{"type": "text", "text": system_text, "cache_control": {"type": "ephemeral"}}]
 
-    client = client or anthropic.Anthropic()
-    msg, rrids = user_message(doc)
-    system = [{"type": "text", "text": load_prompt(), "cache_control": {"type": "ephemeral"}}]
-    messages = [{"role": "user", "content": msg}]
-    reply = ModelReply(None, model, model, "", {})
-
-    for attempt in (1, 2):
-        reply.attempts = attempt
+    def send(messages: list[dict]) -> Turn:
         with client.beta.messages.stream(
             model=model,
             max_tokens=64000,
@@ -114,21 +109,50 @@ def call_model(doc: Document, model: str = DEFAULT_MODEL, effort: str = DEFAULT_
             output_config={"effort": effort},
         ) as stream:
             final = stream.get_final_message()
-        _add_usage(reply.usage, final.usage)
-        reply.model_served = final.model
-        reply.stop_reason = final.stop_reason
-        reply.fallback_used = reply.fallback_used or any(
-            getattr(e, "type", None) == "fallback_message" for e in (getattr(final.usage, "iterations", None) or []))
-
+        usage: dict = {}
+        _add_usage(usage, final.usage)
+        turn = Turn("".join(b.text for b in final.content if b.type == "text"),
+                    final.content,  # passed back unchanged on a retry
+                    final.stop_reason, final.model, usage,
+                    any(getattr(e, "type", None) == "fallback_message"
+                        for e in (getattr(final.usage, "iterations", None) or [])))
         if final.stop_reason == "refusal":
-            reply.error = "The model declined this text (and so did the fallback). Nothing was read."
+            turn.error = "The model declined this text (and so did the fallback). Nothing was read."
+        elif final.stop_reason == "max_tokens":
+            turn.error = "The reply was cut off at the output limit; no partial result is given."
+        return turn
+
+    return send
+
+
+def call_model(doc: Document, model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
+               client=None) -> tuple[ModelReply, list[str]]:
+    """client: an Anthropic client (default: one from this computer's credentials), or a
+    LocalModel, in which case `model` and `effort` are ignored and the local model is used."""
+    msg, rrids = user_message(doc)
+    system_text = load_prompt()
+    if isinstance(client, LocalModel):
+        model = client.model_id
+        send = lambda messages: client.send(system_text, messages)  # noqa: E731
+    else:
+        import anthropic
+        send = _anthropic_sender(client or anthropic.Anthropic(), model, effort, system_text)
+    messages = [{"role": "user", "content": msg}]
+    reply = ModelReply(None, model, model, "", {})
+
+    for attempt in (1, 2):
+        reply.attempts = attempt
+        turn = send(messages)
+        for k, v in turn.usage.items():
+            reply.usage[k] = (reply.usage.get(k) or 0) + v
+        reply.model_served = turn.model_served
+        reply.stop_reason = turn.stop_reason
+        reply.fallback_used = reply.fallback_used or turn.fallback_used
+        if turn.error:
+            reply.error = turn.error
             return reply, rrids
-        if final.stop_reason == "max_tokens":
-            reply.error = "The reply was cut off at the output limit; no partial result is given."
-            return reply, rrids
-        text = "".join(b.text for b in final.content if b.type == "text")
         try:
-            data = _extract_json(text)
+            data = _extract_json(turn.text)
             errors = _schema_errors(data)
         except ValueError as e:  # includes json.JSONDecodeError
             data, errors = None, [f"not valid JSON: {e}"]
@@ -140,7 +164,7 @@ def call_model(doc: Document, model: str = DEFAULT_MODEL, effort: str = DEFAULT_
                            f"({len(errors)} problem(s), first: {errors[0]}). No result is given.")
             return reply, rrids
         messages = messages + [
-            {"role": "assistant", "content": final.content},  # passed back unchanged
+            {"role": "assistant", "content": turn.content},
             {"role": "user", "content": "Your reply does not validate against the schema:\n- "
                 + "\n- ".join(errors[:MAX_ERRORS_SHOWN])
                 + "\nReturn the corrected, complete JSON object only."},

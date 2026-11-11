@@ -21,6 +21,26 @@ Credentials: set `ANTHROPIC_API_KEY`, or sign in once with the `ant` command-lin
 (`ant auth login`). The default model is Claude Opus 5.5 (`--model` to change). One
 paper takes about two minutes; on four trial papers a check cost US$0.30-0.60.
 
+### Local model
+
+```bash
+ollama pull qwen3:32b                       # or any model your server offers
+OLLAMA_CONTEXT_LENGTH=65536 ollama serve    # the prompt plus a Methods text needs a large context
+gapcheck check article.xml --local qwen3:32b
+```
+
+`--local MODEL` sends the check to a model server you run instead of Anthropic. Any
+server with an OpenAI-compatible chat endpoint works: Ollama (the default address,
+`http://localhost:11434/v1`), llama.cpp's `llama-server`, LM Studio or vLLM; give its
+address with `--local-url` or `GAPCHECK_LOCAL_URL`, and a key, if it needs one, in
+`GAPCHECK_LOCAL_KEY`. The same flags work for `gapcheck serve` and `gapcheck eval run`.
+
+The tool refuses to give a result when the server cut the input to fit its context
+window (Ollama does this silently with its small default) or stopped the reply at its
+output limit. Quotes are checked word for word as with any model, so a weaker model
+loses findings rather than inventing them. Results name the model as `local:<name>`;
+its accuracy is measured separately from Claude's (`gapcheck eval` keeps them apart).
+
 ### Web page
 
 ```bash
@@ -113,8 +133,11 @@ gapcheck eval claims --report report.json --approved-by "Name One" --approved-by
   instructions (`prompts/`) are sent over HTTPS to that model provider, using your own
   API key or sign-in. Nothing else is sent: not the rest of your file, not its name. How long the provider keeps it is set by
   your agreement with that provider, not by this tool.
-- **With a local model (for example through Ollama on your own computer):** nothing
-  leaves your machine.
+- **With a local model (`--local`):** the same text goes to the model server at the
+  address you give, and nothing goes to Anthropic. With the default address, or any
+  `localhost` address, nothing leaves your machine. If the address is another computer
+  (a lab GPU server, say), the tool says so before sending, and the text goes to that
+  computer only.
 - The tool sends no usage statistics, crash reports or telemetry to anyone.
 - `gapcheck check` writes nothing to disk unless you pass `--json` or `--save-reply`.
   `gapcheck eval run` sends each coded paper exactly as above and writes its results
@@ -128,7 +151,9 @@ gapcheck eval claims --report report.json --approved-by "Name One" --approved-by
   instructions go to the model provider with the key you type, or with this computer's
   sign-in if you leave the key blank. The local server answers only to `localhost` and
   refuses requests from other websites, so a page open in another tab cannot use your
-  sign-in.
+  sign-in. With `gapcheck serve --local MODEL` the page asks for no key and sends to
+  your model server as above, never to Anthropic (`--local` is not allowed with
+  `--public`).
 - **Hosted (`--public`):** the file you choose or the text you paste, and your API key,
   travel over HTTPS to the page's server. It reads the file in memory (never writing it
   to disk), sends the extracted Methods text, the RRID list and the fixed instructions to

@@ -14,6 +14,9 @@ Two modes:
   open in the browser cannot spend those credentials.
 - public (`gapcheck serve --public`, or create_public_app() under a WSGI server): every
   check must bring its own key; the server's credentials are never used.
+
+With `--local MODEL` (local mode only) every check goes to a model server you run, no key
+is asked for, and nothing goes to Anthropic.
 """
 
 from __future__ import annotations
@@ -69,9 +72,12 @@ def _host_name(environ) -> str:
     return host.rsplit(":", 1)[0] if not host.startswith("[") else host.split("]")[0] + "]"
 
 
-def make_app(allow_local_credentials: bool, client_factory=None, checker=None):
+def make_app(allow_local_credentials: bool, client_factory=None, checker=None, local=None):
     """client_factory(api_key or None) -> Anthropic client; checker(doc, client) -> (result, meta, error).
-    Both exist so tests can run the app without a model call."""
+    Both exist so tests can run the app without a model call. local: a LocalModel used for
+    every check instead (local mode only)."""
+    if local is not None and not allow_local_credentials:
+        raise ValueError("A local model can be used only by the local (non-public) page.")
 
     def default_client(api_key):
         import anthropic
@@ -82,12 +88,15 @@ def make_app(allow_local_credentials: bool, client_factory=None, checker=None):
         return check_document(doc, DEFAULT_MODEL, "high", client=client)
 
     client_factory = client_factory or default_client
+    if local is not None:
+        client_factory = lambda api_key: local  # noqa: E731  the key field is hidden and ignored
     checker = checker or default_checker
 
     def info() -> dict:
         from ..rules.evaluator import load_rule
-        return {"version": __version__, "model": DEFAULT_MODEL, "prompt_id": PROMPT_ID,
-                "rule_id": load_rule().rule_id, "local_credentials": allow_local_credentials}
+        return {"version": __version__, "model": local.model_id if local else DEFAULT_MODEL, "prompt_id": PROMPT_ID,
+                "rule_id": load_rule().rule_id, "local_credentials": allow_local_credentials,
+                "local_model": {"host": local.host, "on_this_computer": local.on_this_computer} if local else None}
 
     def check(environ) -> dict:
         if allow_local_credentials:
@@ -114,7 +123,7 @@ def make_app(allow_local_credentials: bool, client_factory=None, checker=None):
         if not isinstance(body, dict):
             raise _Refuse("400 Bad Request", "The request was not valid JSON.")
 
-        api_key = body.get("api_key") or None
+        api_key = None if local is not None else (body.get("api_key") or None)
         if api_key is not None and (not isinstance(api_key, str) or len(api_key) > 500):
             raise _Refuse("400 Bad Request", "The API key is not in a recognisable form.")
         if not api_key and not allow_local_credentials:
@@ -207,13 +216,15 @@ def create_public_app():
     return make_app(allow_local_credentials=False)
 
 
-def serve(host: str = "127.0.0.1", port: int = 8765, public: bool = False) -> None:
+def serve(host: str = "127.0.0.1", port: int = 8765, public: bool = False, local=None) -> None:
     import socketserver
     from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
     if not public and host not in ("127.0.0.1", "localhost", "::1"):
         raise SystemExit("gapcheck serve: without --public the server may use this computer's credentials, "
                          "so it listens on 127.0.0.1 only. Add --public (every check then needs its own key).")
+    if public and local is not None:
+        raise SystemExit("gapcheck serve: --local works with the page on this computer only, not with --public.")
 
     class Server(socketserver.ThreadingMixIn, WSGIServer):
         daemon_threads = True
@@ -223,10 +234,11 @@ def serve(host: str = "127.0.0.1", port: int = 8765, public: bool = False) -> No
             req = self.requestline.split(" ")
             sys.stderr.write(f"{req[0] if req else '?'} {req[1] if len(req) > 1 else '?'} {args[1] if len(args) > 1 else ''}\n")
 
-    app = make_app(allow_local_credentials=not public)
+    app = make_app(allow_local_credentials=not public, local=local)
     with make_server(host, port, app, server_class=Server, handler_class=QuietHandler) as httpd:
-        mode = "public: every check needs its own API key" if public else \
-            "local: a blank key uses this computer's sign-in"
+        mode = ("public: every check needs its own API key" if public else
+                f"local model {local.model_id} at {local.host}" if local else
+                "local: a blank key uses this computer's sign-in")
         print(f"gapcheck web page on http://{'localhost' if host == '127.0.0.1' else host}:{port}/  ({mode}). "
               "Nothing is stored. Ctrl+C to stop.")
         try:
