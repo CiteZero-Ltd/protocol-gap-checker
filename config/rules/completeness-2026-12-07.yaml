@@ -1,0 +1,131 @@
+# Completeness rule, as an editable config.
+# Licence: CC BY 4.0 (see LICENSE-DATA).
+#
+# The rule the paper reports, as decided by 7 Dec 2026: the rule of 2026-09-29
+# (completeness-2026-09-29.yaml, kept unchanged beside this file) with the changes below.
+# Each change cites the decision it implements; none is restated beyond what the key needs.
+#
+#   - Secondary incubation, final rule (Amit's decision A-0136, reading B): condition 1, a
+#     recorded secondary antibody, now applies to every technique, not only flow.
+#
+# The essential-step list is an analytic choice, not a standard. Change it here; do not
+# change it in code. If you change what the rule asks, give the file a new rule_id.
+#
+# Things this file could NOT take from the reference rule, and where they came from
+# instead, are marked "# PROVENANCE:".
+
+rule_id: completeness-2026-12-07
+techniques: [WB, IHC, IF, ICC, FACS]
+
+steps:
+  - fixation
+  - retrieval
+  - permeabilization
+  - blocking
+  - primary_incubation
+  - secondary_incubation
+  - washes
+  - detection
+  - section_thickness
+
+# Outcome of a step, as in the analysis files and the human coding:
+#   0 = not stated, 1 = named only, 2 = specified.
+# "Stated not done" (human code X, e.g. "no blocking step was used") counts as 2.
+stated_not_done_counts_as: 2
+
+# PROVENANCE: coding guide section 5.1, which says it reproduces the corpus rules.
+# The reference rule ran on a steps table that already held only applicable steps.
+applicable:
+  WB:   [blocking, primary_incubation, secondary_incubation, washes, detection]
+  IHC:  [fixation, retrieval, permeabilization, blocking, primary_incubation,
+         secondary_incubation, washes, detection, section_thickness]
+  IF:   [fixation, retrieval, permeabilization, blocking, primary_incubation,
+         secondary_incubation, washes, detection, section_thickness]
+  ICC:  [fixation, permeabilization, blocking, primary_incubation,
+         secondary_incubation, washes, detection]
+  FACS: [fixation, permeabilization, blocking, primary_incubation,
+         secondary_incubation, washes]
+
+# A step listed above stops applying when its condition is not met.
+applicable_only_when:
+  # "tissue only" in the coding guide: IF on cultured cells has no retrieval or section.
+  - technique: IF
+    steps: [retrieval, section_thickness]
+    sample_in: [tissue_slices]
+  # "if used": no secondary step when every primary is directly labelled and the
+  # protocol mentions no secondary antibody.
+  - technique: [WB, IHC, IF, ICC, FACS]
+    steps: [secondary_incubation]
+    unless: all_primaries_directly_labelled_and_no_secondary
+
+# Steps whose absence fails the protocol (must be specified, outcome 2).
+essential:
+  WB:   [blocking, primary_incubation, detection]
+  IHC:  [fixation, blocking, primary_incubation, detection]
+  IF:   [fixation, blocking, primary_incubation, detection]
+  ICC:  [fixation, blocking, primary_incubation, detection]
+  FACS: [primary_incubation]
+
+# Steps that become essential only under a condition.
+conditional_essential:
+  retrieval:
+    techniques: [IHC, IF, ICC]
+    prep_type_in: [ffpe, tissue_microarray, archival_clinical]
+
+  secondary_incubation:
+    # Non-flow techniques: decided per paper x technique. Essential when the paper records a
+    # secondary antibody for the technique (A-0136), or when ANY scored
+    # primary of that technique is unconjugated (conjugate not stated counts as
+    # unconjugated) or biotin-conjugated. Essential by default when no primary of that
+    # technique is recorded.
+    other_techniques:
+      scope: paper_x_technique
+      any_secondary_for_technique: true      # A-0136 item 1, condition 1
+      any_scored_primary_with_conjugate_type_in: [null, biotin]
+      when_no_primaries_recorded: true
+    # Flow: decided per PAPER, not per protocol (as in the reference rule). Essential
+    # when the paper lists any secondary reagent for flow, or any scored flow primary is
+    # biotin-conjugated. Not essential otherwise.
+    FACS:
+      scope: paper
+      any_secondary_for_technique: true
+      any_scored_primary_with_conjugate_type_in: [biotin]
+
+# A primary is "scored" unless it is read by a sequencer rather than a detector.
+scored_primary:
+  exclude_conjugate_type: [oligo]
+
+# How each step passes.
+pass_rule:
+  essential: specified          # outcome == 2
+  washes: described             # outcome >= 1 (named only is enough)
+  other: not_named_only         # outcome != 1: absent passes, specified passes,
+                                # mentioned without any detail fails
+
+# Protocol complete = every applicable step passes.
+# Paper-technique complete = every protocol of that technique complete.
+# Fully reproducible = all protocols complete AND every scored primary identified.
+primary_identified:
+  any_of:
+    - rrid
+    - [vendor, catalogue]
+
+# Sensitivity readings, reported beside the main rule.
+sensitivities:
+  washspec:
+    washes: specified           # washes must carry a detail
+  washfree:
+    washes: not_scored          # washes always pass
+
+# PROVENANCE: v15 prompt and SCHEMA.md, not the completeness rule. Shown in a separate
+# "Also worth stating" section as information. Never a gap, never in the verdict.
+information_only:
+  peroxidase_quench:
+    when_detection_in: [dab]
+    tissue_note: [liver, kidney, spleen, marrow, blood, lung, placenta]
+  biotin_block:
+    when_detection_uses: [biotin, streptavidin, abc]
+    tissue_note: [kidney, liver, brain, adipose, breast]
+  autofluorescence_quench:
+    when_detection_in: [fluorescent, near_infrared]
+    prep_type_in: [ffpe, tissue_microarray, archival_clinical]

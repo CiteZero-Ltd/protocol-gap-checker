@@ -1,11 +1,12 @@
 # Copyright (C) 2026 Amit Benbenishty
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The completeness rule: one test per branch, then parity with the reference rule.
+"""The completeness rule of 2026-09-29: one test per branch, then parity with the reference rule.
 
 All papers here are synthetic and exist only inside these tests.
 """
 
 import random
+from pathlib import Path
 
 import pytest
 
@@ -13,7 +14,7 @@ from protocol_gap_checker.rules import Antibody, Paper, Protocol, evaluate_paper
 
 from .reference_rule import reference_paper
 
-RULE = load_rule()
+RULE = load_rule(Path(__file__).parents[1] / "config" / "rules" / "completeness-2026-09-29.yaml")
 STEPS = RULE.steps
 
 

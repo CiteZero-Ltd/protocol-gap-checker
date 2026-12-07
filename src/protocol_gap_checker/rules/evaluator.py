@@ -16,7 +16,7 @@ import yaml
 
 from .model import NAMED_ONLY, NOT_STATED, SPECIFIED, STATED_NOT_DONE, Antibody, Paper, Protocol
 
-DEFAULT_RULE = "completeness-2026-09-29.yaml"
+DEFAULT_RULE = "completeness-2026-12-07.yaml"
 
 
 def _config_dir() -> Path:
@@ -155,6 +155,8 @@ def _essential(rule: Rule, ctx: _Ctx, protocol: Protocol, step: str) -> tuple[bo
                 return True, f"a {t} primary is {hit[0].conjugate_type or 'unconjugated'}"
             return False, None
         c = cond["other_techniques"]
+        if c.get("any_secondary_for_technique") and ctx.secondaries(t):
+            return True, f"the paper lists a secondary antibody for {t}"
         prims = ctx.primaries(t)
         if not prims:
             return bool(c.get("when_no_primaries_recorded", True)), (
