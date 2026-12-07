@@ -9,6 +9,8 @@
 #     recorded secondary antibody, now applies to every technique, not only flow.
 #   - The all-steps-specified rule (A-0122 item 1, "strict"; name from A-0123 item 2) and
 #     its wash-specified variant, as readings beside the September rule (the headline).
+#   - Secondary incubation applies unless detection is direct, decided as the audit kit's
+#     normalize.py `direct_detection` decides it (derivation rules v3, D-0056).
 #
 # The essential-step list is an analytic choice, not a standard. Change it here; do not
 # change it in code. If you change what the rule asks, give the file a new rule_id.
@@ -54,11 +56,12 @@ applicable_only_when:
   - technique: IF
     steps: [retrieval, section_thickness]
     sample_in: [tissue_slices]
-  # "if used": no secondary step when every primary is directly labelled and the
-  # protocol mentions no secondary antibody.
+  # "if used": no secondary step when detection is direct, as the audit kit's normalize.py
+  # `direct_detection`: no secondary reagent recorded for the technique (any class, e.g.
+  # streptavidin), and every primary names a conjugate (biotin included).
   - technique: [WB, IHC, IF, ICC, FACS]
     steps: [secondary_incubation]
-    unless: all_primaries_directly_labelled_and_no_secondary
+    unless: direct_detection
 
 # Steps whose absence fails the protocol (must be specified, outcome 2).
 essential:

@@ -239,8 +239,8 @@ def assemble(reply_data: dict, doc: Document, rrids: list[str], model_key: str,
                   {s: p["steps"][s]["outcome"] for s in rule.steps})
          for p in prots],
         [Antibody(a["role"], a.get("app"), a.get("conjugate_type"), a.get("rrid"), a.get("vendor"),
-                  a.get("catalogue"))
-         for a in abs_ if a.get("reagent_class", "antibody") == "antibody"],
+                  a.get("catalogue"), a.get("reagent_class") or "antibody", a.get("conjugate"))
+         for a in abs_],
     )
     res = evaluate_paper(paper, rule)
 

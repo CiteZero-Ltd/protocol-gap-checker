@@ -96,15 +96,27 @@ class _Ctx:
         self.rule = rule
         excluded = set(_as_list(rule.raw.get("scored_primary", {}).get("exclude_conjugate_type")))
         self.scored_primaries = [
-            a for a in paper.antibodies if a.role == "primary" and a.conjugate_type not in excluded
+            a for a in paper.antibodies
+            if a.role == "primary" and a.reagent_class == "antibody" and a.conjugate_type not in excluded
         ]
-        self.antibodies = paper.antibodies
+        self.antibodies = [a for a in paper.antibodies if a.reagent_class == "antibody"]
+        self.reagents = paper.antibodies
 
     def primaries(self, technique: str) -> list[Antibody]:
         return [a for a in self.scored_primaries if a.technique == technique]
 
     def secondaries(self, technique: str) -> list[Antibody]:
         return [a for a in self.antibodies if a.role == "secondary" and a.technique == technique]
+
+    def direct_detection(self, technique: str) -> bool:
+        """As the audit kit's normalize.py `direct_detection`: every non-blocking reagent of this
+        technique, of any class; no secondary among them; at least one primary; and every primary
+        names a conjugate. No reagents for the technique: not direct."""
+        pool = [a for a in self.reagents if a.technique == technique and a.role != "blocking"]
+        if not pool or any(a.role == "secondary" for a in pool):
+            return False
+        prims = [a for a in pool if a.role == "primary"]
+        return bool(prims) and all(a.conjugate_type or a.conjugate for a in prims)
 
 
 def _outcome(protocol: Protocol, step: str, rule: Rule) -> int:
@@ -125,6 +137,8 @@ def _applicable(rule: Rule, ctx: _Ctx, protocol: Protocol, step: str) -> bool:
         if t not in _as_list(cond["technique"]) or step not in cond["steps"]:
             continue
         if "sample_in" in cond and protocol.sample not in cond["sample_in"]:
+            return False
+        if cond.get("unless") == "direct_detection" and ctx.direct_detection(t):
             return False
         if cond.get("unless") == "all_primaries_directly_labelled_and_no_secondary":
             prims = ctx.primaries(t)

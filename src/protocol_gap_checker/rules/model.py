@@ -20,6 +20,11 @@ class Antibody:
     rrid: str | None = None
     vendor: str | None = None
     catalogue: str | None = None
+    # antibody | streptavidin | multimer | ... (prompt's reagent_class). Only `antibody` rows
+    # count as primaries or secondaries (ruling 38, A-0136 item 2 point 4); every non-blocking
+    # row counts when deciding whether detection is direct.
+    reagent_class: str = "antibody"
+    conjugate: str | None = None  # the conjugate as named, when given
 
 
 @dataclass

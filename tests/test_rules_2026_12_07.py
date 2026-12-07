@@ -49,3 +49,25 @@ def test_all_steps_specified_readings():
     # the September rule is unchanged: a non-essential step not mentioned passes
     _, s = run("IHC", dict(ALL2, permeabilization=0), [Antibody("primary", "IHC", None)], prep="ffpe")
     assert s["permeabilization"].passes["main"] and not s["permeabilization"].passes["all_steps_specified"]
+
+
+def test_secondary_applies_unless_detection_is_direct_as_the_kit():
+    bio, fl = Antibody("primary", "WB", "biotin"), Antibody("primary", "WB", "fluorochrome")
+    strep = Antibody("secondary", "WB", None, reagent_class="streptavidin")
+    named = Antibody("primary", "WB", None, conjugate="HRP")
+    cases = (([bio], False), ([fl], False), ([named], False), ([bio, strep], True),
+             ([fl, Antibody("primary", "WB", None)], True), ([], True))
+    for abs_, applies in cases:
+        _, s = run("WB", ALL2, abs_)
+        assert s["secondary_incubation"].applicable is applies, abs_
+    # a streptavidin secondary is not an antibody, so it is not condition 1; biotin on FACS is condition 2
+    _, s = run("FACS", ALL2, [Antibody("primary", "FACS", "biotin"),
+                              Antibody("secondary", "FACS", None, reagent_class="streptavidin")])
+    assert s["secondary_incubation"].essential and "biotin" in s["secondary_incubation"].essential_because
+
+
+def test_non_antibody_reagents_are_not_primaries():
+    lectin = Antibody("primary", "IF", None, reagent_class="lectin")
+    res, s = run("IF", ALL2, [lectin], prep="ffpe")
+    assert res.all_primaries_identified  # a lectin without identifiers is not an unidentified primary
+    assert s["secondary_incubation"].essential  # no antibody primary linked: condition 3
