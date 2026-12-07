@@ -14,6 +14,7 @@ from typing import Any
 
 import yaml
 
+from . import target_class
 from .model import NAMED_ONLY, NOT_STATED, SPECIFIED, STATED_NOT_DONE, Antibody, Paper, Protocol
 
 DEFAULT_RULE = "completeness-2026-12-07.yaml"
@@ -119,6 +120,18 @@ class _Ctx:
         return bool(prims) and all(a.conjugate_type or a.conjugate for a in prims)
 
 
+    def surface_only_panel(self, technique: str) -> bool:
+        """As the kit's target_class.application_class returning 'not_needed': the primaries of
+        this technique (of every reagent, when none names the technique) are all surface
+        epitopes. Any intracellular, either-way or unclassified target keeps the step."""
+        mine = [a for a in self.reagents if a.technique == technique]
+        pool = [a for a in (mine or self.reagents) if a.role == "primary"]
+        if not pool:
+            return False
+        kinds = {target_class.classify(a.target or "")[0] for a in pool}
+        return kinds == {"surface"}
+
+
 def _outcome(protocol: Protocol, step: str, rule: Rule) -> int:
     v = protocol.outcomes.get(step, NOT_STATED)
     if v == STATED_NOT_DONE:
@@ -139,6 +152,8 @@ def _applicable(rule: Rule, ctx: _Ctx, protocol: Protocol, step: str) -> bool:
         if "sample_in" in cond and protocol.sample not in cond["sample_in"]:
             return False
         if cond.get("unless") == "direct_detection" and ctx.direct_detection(t):
+            return False
+        if cond.get("unless") == "surface_only_panel" and ctx.surface_only_panel(t):
             return False
         if cond.get("unless") == "all_primaries_directly_labelled_and_no_secondary":
             prims = ctx.primaries(t)

@@ -25,6 +25,7 @@ class Antibody:
     # row counts when deciding whether detection is direct.
     reagent_class: str = "antibody"
     conjugate: str | None = None  # the conjugate as named, when given
+    target: str | None = None  # as printed; decides whether permeabilisation applies
 
 
 @dataclass

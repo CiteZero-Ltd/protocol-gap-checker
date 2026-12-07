@@ -11,6 +11,10 @@
 #     its wash-specified variant, as readings beside the September rule (the headline).
 #   - Secondary incubation applies unless detection is direct, decided as the audit kit's
 #     normalize.py `direct_detection` decides it (derivation rules v3, D-0056).
+#   - Permeabilisation does not apply when every primary of the protocol's technique is a
+#     surface epitope, as the kit's normalize.py `_applicable` (perm_applicability ==
+#     "not_needed", from target_class.py, copied into rules/target_class.py). Added on
+#     7 Dec 2026, the day the file was made and before it was used for any measurement.
 #
 # The essential-step list is an analytic choice, not a standard. Change it here; do not
 # change it in code. If you change what the rule asks, give the file a new rule_id.
@@ -62,6 +66,12 @@ applicable_only_when:
   - technique: [WB, IHC, IF, ICC, FACS]
     steps: [secondary_incubation]
     unless: direct_detection
+  # A surface-only panel has no permeabilisation step, as the kit's normalize.py
+  # `_applicable` with target_class.application_class == "not_needed". Any intracellular,
+  # either-way or unclassified target keeps the step.
+  - technique: [IHC, IF, ICC, FACS]
+    steps: [permeabilization]
+    unless: surface_only_panel
 
 # Steps whose absence fails the protocol (must be specified, outcome 2).
 essential:
