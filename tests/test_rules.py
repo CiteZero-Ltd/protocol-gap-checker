@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Amit Benbenishty
+# Copyright (C) 2026 CiteZero Ltd
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The completeness rule of 2026-09-29: one test per branch, then parity with the reference rule.
 

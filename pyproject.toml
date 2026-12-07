@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "protocol-gap-checker"
-version = "0.1.0.dev0"
-description = "Lists possible gaps in the antibody-staining conditions a Methods text reports, each with its source sentence."
+version = "0.1.0"
+description = "GCAP (Gap Checker for Antibodies Protocols): lists possible gaps in the antibody-staining conditions a Methods text reports, each with its source sentence."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "AGPL-3.0-or-later"

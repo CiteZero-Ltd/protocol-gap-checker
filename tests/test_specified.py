@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Amit Benbenishty
+# Copyright (C) 2026 CiteZero Ltd
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """When a stated step is specified (2) rather than named only (1), as the audit kit decides it."""
 

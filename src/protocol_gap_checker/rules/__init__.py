@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Amit Benbenishty
+# Copyright (C) 2026 CiteZero Ltd
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from .model import Antibody, Paper, Protocol
 from .evaluator import Rule, evaluate_paper, load_rule

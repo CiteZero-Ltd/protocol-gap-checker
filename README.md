@@ -1,4 +1,6 @@
-# protocol-gap-checker
+# GCAP: Gap Checker for Antibodies Protocols
+
+(Repository and package: `protocol-gap-checker`; command: `gapcheck`.)
 
 Reads the Methods text of a paper and lists, for each antibody-staining protocol, which
 conditions the text states, which it does not, and which it takes from an earlier
@@ -175,7 +177,7 @@ gapcheck eval claims --report report.json --approved-by "Name One" --approved-by
 
 ## Licence
 
-Copyright (C) 2026 Amit Benbenishty.
+Copyright (C) 2026 CiteZero Ltd.
 
 - Code: GNU Affero General Public License v3.0 or later (`LICENSE`).
 - Codebook, rule and vocabulary files, prompts and data: Creative Commons Attribution

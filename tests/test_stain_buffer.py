@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Amit Benbenishty
+# Copyright (C) 2026 CiteZero Ltd
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A stain buffer naming a protein counts as blocking described (Rami's ruling D5; ruling 26)."""
 

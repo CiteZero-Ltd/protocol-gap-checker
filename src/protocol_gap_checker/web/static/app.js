@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Amit Benbenishty. SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 CiteZero Ltd. SPDX-License-Identifier: AGPL-3.0-or-later
 // Every value from the result is inserted as text (textContent), never as HTML: quotes come from papers.
 "use strict";
 

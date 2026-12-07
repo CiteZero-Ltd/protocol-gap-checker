@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Amit Benbenishty
+# Copyright (C) 2026 CiteZero Ltd
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The ten accepted forms of A-0105 item 5, through the kit's own parser (rules/dilution.py)."""
 

@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Amit Benbenishty
+# Copyright (C) 2026 CiteZero Ltd
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A literal re-statement of the audit's completeness rule, used only to test that the
 config-driven evaluator gives the same answers.

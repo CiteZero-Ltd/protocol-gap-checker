@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Amit Benbenishty
+# Copyright (C) 2026 CiteZero Ltd
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The minimum a rule needs to know about a paper. Built by the engine from the
 model's verified extraction, or by the evaluation harness from human coding."""

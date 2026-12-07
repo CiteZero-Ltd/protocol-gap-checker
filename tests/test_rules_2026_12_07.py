@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Amit Benbenishty
+# Copyright (C) 2026 CiteZero Ltd
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The rule of 2026-12-07: only what differs from the rule of 2026-09-29 (tests/test_rules.py).
 
