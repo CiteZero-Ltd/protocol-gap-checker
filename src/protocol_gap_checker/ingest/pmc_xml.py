@@ -28,7 +28,7 @@ from pathlib import Path
 from .document import Document, Part
 
 _METHODS_TITLE = re.compile(
-    r"^\s*(online\s+|star\s+|supplementary\s+)?(materials?\s+(and|&)\s+)?methods?\b"
+    r"^\s*(online\s+|star\s*[★*]?\s*|supplementary\s+)?(materials?\s+(and|&)\s+)?methods?\b"
     r"|^\s*experimental\s+(procedures|section|methods)\b"
     r"|^\s*methods?\s+(and|&)\s+materials?\b",
     re.I,

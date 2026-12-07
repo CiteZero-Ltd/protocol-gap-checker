@@ -62,3 +62,11 @@ def test_oversized_input_is_refused_not_truncated(tmp_path):
     big.write_text("a" * (MAX_CHARS + 1))
     with pytest.raises(ValueError, match="limit"):
         load(big)
+
+
+def test_star_methods_title_with_star_sign_is_methods():
+    # Cell Press XML titles the section "STAR★Methods" (U+2605), with no space
+    from protocol_gap_checker.ingest.pmc_xml import _METHODS_TITLE
+    for t in ("STAR★Methods", "STAR★METHODS", "STAR Methods", "STAR*Methods", "Materials and Methods"):
+        assert _METHODS_TITLE.search(t), t
+    assert not _METHODS_TITLE.search("Starvation methods were not used")
