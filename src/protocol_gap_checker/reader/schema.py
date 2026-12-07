@@ -118,11 +118,21 @@ VARIANT = _obj({
     "note": _n("string"),
 })
 
+# Ruling 26 (A-0061 item 6): the buffer the antibodies were stained in, for FACS, IF and ICC.
+STAIN_BUFFER = _obj({
+    "stated": {"type": "boolean"},
+    "named_only": _n("boolean"),
+    "composition": _n("string"),
+    "raw": _n("string"),
+    "source_sentence": _n("string"),
+})
+
 APPLICATION = _obj({
     "app": {"type": "string", "enum": TECHNIQUES},
     "anchor_sentence": {"type": "string"},
     "sample": SAMPLE,
     **{s: {"$ref": "#/$defs/step"} for s in STEPS},
+    "stain_buffer": STAIN_BUFFER,
     "outsourced": OUTSOURCED,
     "variants": {"type": "array", "items": VARIANT},
 })

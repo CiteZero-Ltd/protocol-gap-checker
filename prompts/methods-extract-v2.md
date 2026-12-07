@@ -146,9 +146,9 @@ Step by step:
   `fc_block`, `other`), `serum_host`, `percent`, `time_min`, `temp_c`. A named product
   ("Dako Protein Block") names the agent. **A peroxidase quench is not blocking**: if the
   only thing called blocking is hydrogen peroxide, record it in `peroxidase_quench` and
-  leave `blocking` not stated. In flow cytometry, protein in the staining buffer ("stained
-  in PBS with 2% FBS") counts as blocking with `agent` and no time, unless a separate
-  blocking step is described.
+  leave `blocking` not stated. **Protein in the staining buffer is not a blocking step**
+  ("stained in PBS with 2% FBS"): record it in `stain_buffer` and leave `blocking` not
+  stated, unless a separate blocking step is described.
 - `primary_incubation`, `secondary_incubation`: `time_min`, `temp_c`, `temp_on_ice`,
   `alternatives`. A dilution alone does not describe an incubation; dilutions belong to
   the antibody.
@@ -169,6 +169,15 @@ Step by step:
 - `autofluorescence_quench`: `agent`. Sudan Black, TrueBlack, TrueVIEW, cupric sulfate,
   borohydride, photobleaching, or a stated autofluorescence subtraction. **An antifade
   mountant (ProLong, Vectashield, Fluoromount, Mowiol) is not a quench.**
+
+`stain_buffer` (FACS, IF and ICC; for WB and IHC write `"stated": false`): the buffer the
+antibodies were diluted or incubated in.
+- Its composition names a protein (BSA, FBS, FCS, serum, casein): `stated: true`, the
+  composition in `composition`, and the sentence in `source_sentence`.
+- Its composition is given but names no protein: `stated: false`, the words in `raw`.
+- A buffer is named without its composition ("resuspended in FACS buffer"): `stated:
+  false`, `named_only: true`, the words in `raw`.
+- Nothing is said: `stated: false`.
 
 ## Sample
 

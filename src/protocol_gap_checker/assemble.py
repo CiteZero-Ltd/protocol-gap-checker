@@ -169,6 +169,20 @@ class Assembler:
             provenance = "stated"  # inferred fields are listed per entry; the step itself was stated
         return {"step": step, "outcome": outcome, "provenance": provenance, "entries": entries}
 
+    def stain_buffer_as_blocking(self, steps: dict, sb: dict | None, where: str) -> None:
+        """Rami's ruling D5 (2026-09-22), as the kit's `derive_coverage`: when no blocking is
+        stated, a stain buffer whose composition names a protein (ruling 26, `stated: true`)
+        counts as blocking DESCRIBED, never as specified. A buffer named without its
+        composition does not count."""
+        if steps["blocking"]["outcome"] != 0 or not sb or sb.get("stated") is not True:
+            return
+        e = self.ev(sb.get("source_sentence"), "stain_buffer", f"{where}.stain_buffer")
+        if e is None:
+            return
+        steps["blocking"] = {"step": "blocking", "outcome": 1, "provenance": "stain_buffer", "entries": [
+            {"values": {"raw": sb.get("composition") or sb.get("raw")}, "evidence": [e],
+             "provenance": "stain_buffer", "inferred_fields": []}]}
+
     # --- whole reply ---------------------------------------------------------------
     def protocols(self, data: dict) -> list[dict]:
         out = []
@@ -185,6 +199,7 @@ class Assembler:
             prep_ev = self.ev(pt.get("source_sentence"), "prep_type", f"{pid}.prep_type") if pt.get("value") else None
             prep = pt.get("value") if prep_ev else None
             steps = {s: self.step_result(s, app.get(s), pid, tech) for s in steps_all}
+            self.stain_buffer_as_blocking(steps, app.get("stain_buffer"), pid)
             outsourced = app.get("outsourced") or {}
             out_ev = self.ev(outsourced.get("source_sentence"), "outsourced", f"{pid}.outsourced") \
                 if outsourced.get("stated") else None
@@ -362,6 +377,8 @@ def assemble(reply_data: dict, doc: Document, rrids: list[str], model_key: str,
             word = "Missing" if measured and not named_only else "Possible gap"
             what = (f"{sr.step.replace('_', ' ')} is mentioned without any detail" if named_only
                     else f"no {sr.step.replace('_', ' ')} found")
+            if st.get("provenance") == "stain_buffer":
+                what = "the only blocking stated is protein in the staining buffer, with no blocking step described"
             evidence = [p["anchor"]]
             trig = _trigger(p, sr.step, sr.essential_because, abs_)
             if trig:
