@@ -45,6 +45,39 @@ def _lowest(v) -> float:
     return float(m.group(1)) if m else 0.0
 
 
+# Fields whose value comes from a fixed list ending in the catch-all "other" (prompt enums).
+_TOKEN_FIELD = {"retrieval": "method", "detection": "value"}
+_EMPTY = (None, "", [])
+
+
+def _entry_specified(values: dict, fields: list[str]) -> bool:
+    """One entry carries a detail, as the audit kit's `_slot_parameterised_one`."""
+    scalar = [f for f in fields if f not in ("alternatives", "temp_on_ice")]
+    if any(values.get(f) not in _EMPTY for f in scalar):
+        return True
+    if "temp_c" in fields and values.get("temp_on_ice") is True:
+        return True
+    branches = [b for b in (values.get("alternatives") or []) if isinstance(b, dict)]
+    return ("alternatives" in fields and len(branches) >= 2
+            and all(any(b.get(k) is not None for k in scalar) for b in branches))
+
+
+def _entry_unmapped_only(step: str, values: dict, fields: list[str]) -> bool:
+    """The only detail is the catch-all token "other", as the kit's `_slot_unmapped_only_one`."""
+    tf = _TOKEN_FIELD.get(step)
+    if not tf or values.get(tf) != "other":
+        return False
+    return not any(values.get(k) not in _EMPTY for k in fields if k not in (tf, "alternatives", "temp_on_ice"))
+
+
+def _specified(step: str, entries: list[dict], fields: list[str]) -> bool:
+    """A stated step is specified when EVERY entry carries a detail and not every entry is
+    'other' alone: the kit's `slot_parameterised` and not `slot_unmapped_only`."""
+    vals = [r["values"] for r in entries]
+    return (all(_entry_specified(v, fields) for v in vals)
+            and not all(_entry_unmapped_only(step, v, fields) for v in vals))
+
+
 def _yaml(name: str) -> dict:
     return yaml.safe_load((_config_dir() / name).read_text(encoding="utf-8"))
 
@@ -117,8 +150,7 @@ class Assembler:
         if any(r["values"].get("stated_not_done") for r in entries):
             outcome: int | str = "X"
         else:
-            spec_fields = self.fields.get(step, [])
-            specified = any(r["values"].get(f) not in (None, [], "") for r in entries for f in spec_fields)
+            specified = _specified(step, entries, self.fields.get(step, []))
             if step in self.fields.get("no_named_only", []):
                 outcome = 2 if specified else 0
             else:

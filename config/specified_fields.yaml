@@ -5,17 +5,20 @@
 # A step that is stated with none of its fields filled is named only. Section thickness has
 # no named-only reading: stated without a number counts as not stated (guide 5.3).
 #
-# PROVENANCE: the audit's own list lived in normalize.py, which this repository does not
-# have. Rami to confirm this matches it.
+# Checked on 2026-12-07 against the audit kit's normalize.py (`_PAYLOAD` and
+# `_slot_parameterised_one`, frozen kit of 2026-11-30): same fields per step; a stated range
+# counts as its field; "on ice" counts where temperature does; author-stated alternatives
+# count when every branch carries one of the step's fields. How the fields combine across
+# entries, and the catch-all token "other", are in assemble.py (`_specified`).
 
-fixation: [agent, percent, time_min, temp_c]
-retrieval: [method, buffer, ph, time_min, temp_c]
-permeabilization: [agent, percent, time_min]
-blocking: [agent, percent, time_min, serum_host]
+fixation: [agent, percent, time_min, temp_c, temp_on_ice, alternatives]
+retrieval: [method, buffer, ph, time_min, temp_c, temp_on_ice, alternatives]
+permeabilization: [agent, percent, time_min, alternatives]
+blocking: [agent, percent, time_min, serum_host, alternatives]
 primary_incubation: [time_min, temp_c, temp_on_ice, alternatives]
 secondary_incubation: [time_min, temp_c, temp_on_ice, alternatives]
-washes: [buffer, repeats, time_min]
-detection: [value]
+washes: [buffer, repeats, time_min, alternatives]
+detection: [value, alternatives]
 section_thickness: [section_um]
 # information-only steps
 peroxidase_quench: [agent, percent, time_min]
