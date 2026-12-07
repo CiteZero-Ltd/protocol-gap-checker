@@ -197,6 +197,15 @@ shares an incubation with them, each with `reagent_class` (`antibody`, `multimer
 `dna_dye`, `other`). Look in the Methods text, in antibody or key-resources tables, and in
 supplementary tables if given.
 
+**What is an `antibody`.** An antibody is an immunoglobulin, or a fragment or engineered
+construct derived from one, used as a binding reagent.
+- `antibody`: also scFv, sdAb or nanobody, Fab, F(ab')2, minibodies, and anti-idiotype
+  antibodies used to detect a CAR.
+- Not `antibody`: MHC and CD1d tetramers and antigen tetramers (HEL, NP) are `multimer`;
+  Annexin V and other phosphatidylserine stains, antigen-Fc fusions, protein L, A or G, and
+  labelled antigen used to detect a CAR are `labelled_ligand`; streptavidin is
+  `streptavidin`; any other non-immunoglobulin binder is `other` unless a class above fits.
+
 - `role`: `primary`, `secondary`, or `blocking` (an Fc block or similar that detects
   nothing). A streptavidin conjugate detecting a biotinylated primary is a `secondary`.
 - `target` as printed. If the text gives no target for a primary, write `target: ""` and set

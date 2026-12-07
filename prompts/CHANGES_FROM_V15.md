@@ -91,3 +91,4 @@ alignment of 2026-12-07 (03_gap_checker/alignment). One dated commit each.
 | Change | Source |
 |---|---|
 | New `as_above_app` on an entry: the technique of the protocol the earlier sentence describes. "As above" is credited only when it is this protocol's technique; otherwise the entry counts as nothing | A-0107 item 1: credited "of the same method in that paper" |
+| Ruling 38's definition of an antibody, with its two lists, added to the Antibodies section; each excluded reagent is given a class from the existing list | A-0092 item 1 (ruling 38); kit normalize.py `antibodies_only` counts only `antibody` rows |
