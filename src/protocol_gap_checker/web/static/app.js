@@ -23,6 +23,11 @@ const words = (list) => list.length < 2 ? list.join("") : `${list.slice(0, -1).j
 
 const $ = (id) => document.getElementById(id);
 let lastResult = null;
+const READABLE = [".pdf", ".docx", ".txt", ".text", ".md"];
+const ext = (n) => (n.match(/\.[^./]+$/) || [""])[0].toLowerCase();
+const hidden = (f) => (f.webkitRelativePath || f.name).split("/").some((p) => p.startsWith("."));
+const suppFiles = () => [...$("supps").files, ...$("supp-folder").files].filter((f) => !hidden(f));
+let screens = [];  // one per supplementary file: {file, verdict, reason, example, chars, decision}
 
 function el(tag, attrs = {}, ...children) {
   const n = document.createElement(tag);
@@ -74,6 +79,62 @@ async function init() {
   } catch { /* page still works; the server will say what is missing */ }
 }
 
+// Free screen: the server reads each supplementary file's text and says read / skip / unsure.
+// No key and no model call. The user decides the unsure ones and can override the others.
+async function screenSupps() {
+  const all = suppFiles();
+  const files = all.filter((f) => READABLE.includes(ext(f.name)));
+  const unreadable = all.filter((f) => !READABLE.includes(ext(f.name))).map((f) => ({
+    file: f.name, verdict: "skip", decision: "skip", fixed: true,
+    reason: `the checker cannot read ${ext(f.name) || "files without an extension"} files (not uploaded)` }));
+  const box = $("screen-list");
+  box.replaceChildren();
+  screens = [];
+  if (!files.length) { screens = unreadable; renderScreens(); return; }
+  box.append(el("p", { class: "hint" }, "Checking which files are worth reading (free)…"));
+  try {
+    const res = await fetch("api/screen", {
+      method: "POST", headers: { "Content-Type": "application/json" }, credentials: "omit", cache: "no-store",
+      body: JSON.stringify({ supplements: await Promise.all(files.map(fileToB64)) }),
+    });
+    const data = await res.json().catch(() => ({ error: `The server answered ${res.status}.` }));
+    if (!res.ok || data.error) throw new Error(data.error || `The server answered ${res.status}.`);
+    screens = data.screens.map((s) => ({ ...s, decision: s.verdict === "unsure" ? null : s.verdict }));
+  } catch (e) {
+    screens = files.map((f) => ({ file: f.name, verdict: "unsure", reason: `the screen failed: ${e.message}`, decision: null }));
+  }
+  screens = screens.concat(unreadable);
+  renderScreens();
+}
+
+function renderScreens() {
+  const box = $("screen-list");
+  box.replaceChildren();
+  if (!screens.length) return;
+  box.append(el("p", { class: "hint" }, "Only files that describe antibody staining are worth reading: each one adds to " +
+    "the cost. Change any choice below."));
+  const ul = el("ul", { class: "screen" });
+  screens.forEach((s, i) => {
+    const label = { read: "Looks relevant", skip: "Probably not relevant", unsure: "Not sure: your choice" }[s.verdict];
+    const li = el("li", { class: `screen-${s.verdict}` },
+      el("strong", {}, s.file), " ", el("span", { class: "tag" }, label),
+      el("p", { class: "meta" }, s.reason, s.chars ? ` · about ${Math.round(s.chars / 4).toLocaleString()} tokens` : ""));
+    if (s.example) li.append(quote("from the file", s.example));
+    if (s.fixed) { ul.append(li); return; }
+    const choices = el("div", { class: "choices", role: "radiogroup", "aria-label": `Read ${s.file}?` });
+    for (const d of ["read", "skip"]) {
+      const id = `scr-${i}-${d}`;
+      const input = el("input", { type: "radio", name: `scr-${i}`, id, value: d });
+      input.checked = s.decision === d;
+      input.addEventListener("change", () => { s.decision = d; });
+      choices.append(input, el("label", { for: id }, d === "read" ? "Read" : "Skip"), " ");
+    }
+    li.append(choices);
+    ul.append(li);
+  });
+  box.append(ul);
+}
+
 function setBusy(busy) {
   $("go").disabled = busy;
   $("form").setAttribute("aria-busy", busy ? "true" : "false");
@@ -86,6 +147,11 @@ async function submit(ev) {
   const key = $("key").value.trim();
   if (!file && !text.trim()) { $("status").textContent = "Choose a file or paste the Methods text."; return; }
   if (!key && !$("form").dataset.local) { $("status").textContent = "Type your API key."; $("key").focus(); return; }
+  const undecided = screens.filter((s) => !s.decision);
+  if (undecided.length) {
+    $("status").textContent = `Choose Read or Skip for ${undecided.map((s) => s.file).join(", ")}.`;
+    return;
+  }
 
   setBusy(true);
   $("out").hidden = true;
@@ -95,7 +161,11 @@ async function submit(ev) {
   tick();
   const timer = setInterval(tick, 1000);
   try {
-    const body = { supplements: await Promise.all([...$("supps").files].map(fileToB64)) };
+    const chosen = new Set(screens.filter((s) => s.decision === "read").map((s) => s.file));
+    const supps = suppFiles().filter((f) => chosen.has(f.name));
+    if (supps.length > 10) throw new Error(`${supps.length} files are marked Read; at most 10 can be read in one check.`);
+    const body = { supplements: await Promise.all(supps.map(fileToB64)),
+                   screen: screens.map(({ file, verdict, decision, reason }) => ({ file, verdict, decision, reason })) };
     if (file) body.file = await fileToB64(file); else body.text = text;
     if (key) body.api_key = key;
     const res = await fetch("api/check", {
@@ -151,6 +221,14 @@ function render(r) {
 
   const notes = $("notes");
   notes.replaceChildren();
+  const skipped = (r.supplements_screen || []).filter((s) => s.decision === "skip");
+  if (skipped.length) {
+    notes.append(el("h3", {}, "Supplementary files not read"), el("p", { class: "meta" },
+      "Steps described only in these files show as possible gaps."));
+    const ul = el("ul");
+    for (const s of skipped) ul.append(el("li", {}, el("strong", {}, s.file), `: ${s.reason}`));
+    notes.append(ul);
+  }
   const dropped = r.dropped || [];
   if (dropped.length || (r.notes || []).length) notes.append(el("h3", {}, "Notes"));
   if (dropped.length) {
@@ -218,5 +296,7 @@ function download() {
 
 $("form").addEventListener("submit", submit);
 $("download").addEventListener("click", download);
+$("supps").addEventListener("change", screenSupps);
+$("supp-folder").addEventListener("change", screenSupps);
 $("file").addEventListener("change", () => { if ($("file").files.length) $("paste-box").open = false; });
 init();

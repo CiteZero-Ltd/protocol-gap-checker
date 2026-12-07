@@ -67,6 +67,9 @@ def load(path: str | Path, supplements: list[str | Path] = ()) -> Document:
             from .pdf import read_pdf
             sub = read_pdf(sp)
             body = "\n\n".join(x.text for x in sub.parts)
+        elif sp.suffix.lower() == ".docx":
+            from .docx import docx_text
+            body = docx_text(sp.read_bytes())
         else:
             body = sp.read_text(encoding="utf-8")
         doc.parts.append(Part("supplement", f"Supplement: {sp.name}", body, sp.name))
@@ -102,6 +105,9 @@ def load_bytes(name: str, data: bytes, supplements: list[tuple[str, bytes]] = ()
         if Path(sname).suffix.lower() == ".pdf":
             from .pdf import read_pdf
             body = "\n\n".join(x.text for x in read_pdf(sdata, name=sname).parts)
+        elif Path(sname).suffix.lower() == ".docx":
+            from .docx import docx_text
+            body = docx_text(sdata)
         else:
             body = _decode_text(sdata, sname)
         doc.parts.append(Part("supplement", f"Supplement: {sname}", body, sname))

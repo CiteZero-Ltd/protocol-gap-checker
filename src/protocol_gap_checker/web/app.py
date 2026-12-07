@@ -32,6 +32,7 @@ from ..reader import DEFAULT_MODEL, PROMPT_ID
 
 MAX_BODY = 30 * 1024 * 1024  # base64 of a 20 MB PDF plus supplements
 MAX_SUPPLEMENTS = 10
+MAX_SCREEN = 60  # files a folder may bring to the free screen; at most MAX_SUPPLEMENTS are then read
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]"}
 
 SECURITY_HEADERS = [
@@ -67,6 +68,19 @@ def _decode_file(item, what: str) -> tuple[str, bytes]:
         raise _Refuse("400 Bad Request", f"{what}: the file contents could not be decoded.") from None
 
 
+def _screen_records(items) -> list[dict]:
+    """The page's record of the screen and the user's choices, kept in the result. Plain strings only."""
+    if not isinstance(items, list):
+        return []
+    out = []
+    for it in items[:50]:
+        if isinstance(it, dict):
+            rec = {k: str(it.get(k) or "")[:300] for k in ("file", "verdict", "decision", "reason")}
+            if rec["verdict"] in ("read", "skip", "unsure") and rec["decision"] in ("read", "skip"):
+                out.append(rec)
+    return out
+
+
 def _host_name(environ) -> str:
     host = environ.get("HTTP_HOST", "")
     return host.rsplit(":", 1)[0] if not host.startswith("[") else host.split("]")[0] + "]"
@@ -98,7 +112,7 @@ def make_app(allow_local_credentials: bool, client_factory=None, checker=None, l
                 "rule_id": load_rule().rule_id, "local_credentials": allow_local_credentials,
                 "local_model": {"host": local.host, "on_this_computer": local.on_this_computer} if local else None}
 
-    def check(environ) -> dict:
+    def read_body(environ) -> dict:
         if allow_local_credentials:
             # DNS-rebinding and cross-site guard for the mode that can use this computer's credentials
             if _host_name(environ) not in LOCAL_HOSTS:
@@ -122,6 +136,23 @@ def make_app(allow_local_credentials: bool, client_factory=None, checker=None, l
             raise _Refuse("400 Bad Request", "The request was not valid JSON.") from None
         if not isinstance(body, dict):
             raise _Refuse("400 Bad Request", "The request was not valid JSON.")
+        return body
+
+    def supplements_of(body, limit=MAX_SUPPLEMENTS) -> list[tuple[str, bytes]]:
+        supps = body.get("supplements") or []
+        if not isinstance(supps, list) or len(supps) > limit:
+            raise _Refuse("400 Bad Request", f"At most {limit} supplementary files"
+                          + (" can be read in one check: skip the least relevant." if limit == MAX_SUPPLEMENTS else "."))
+        return [_decode_file(s, "Supplementary file") for s in supps]
+
+    def screen(environ) -> dict:
+        """Free: no key, no model call. Reads each supplementary file's text here and says
+        whether it looks worth sending to the model."""
+        from ..ingest.screen import screen_file
+        return {"screens": [screen_file(n, d).as_dict() for n, d in supplements_of(read_body(environ), MAX_SCREEN)]}
+
+    def check(environ) -> dict:
+        body = read_body(environ)
 
         api_key = None if local is not None else (body.get("api_key") or None)
         if api_key is not None and (not isinstance(api_key, str) or len(api_key) > 500):
@@ -130,10 +161,8 @@ def make_app(allow_local_credentials: bool, client_factory=None, checker=None, l
             raise _Refuse("400 Bad Request", "An API key is needed: this server does not use its own.")
 
         from ..ingest import load_bytes
-        supps = body.get("supplements") or []
-        if not isinstance(supps, list) or len(supps) > MAX_SUPPLEMENTS:
-            raise _Refuse("400 Bad Request", f"At most {MAX_SUPPLEMENTS} supplementary files.")
-        supplements = [_decode_file(s, "Supplementary file") for s in supps]
+        supplements = supplements_of(body)
+        screens = _screen_records(body.get("screen"))
         try:
             if body.get("file"):
                 name, data = _decode_file(body["file"], "Article file")
@@ -163,6 +192,8 @@ def make_app(allow_local_credentials: bool, client_factory=None, checker=None, l
             raise _Refuse(*_api_error(e)) from None
         if error:
             raise _Refuse("502 Bad Gateway", error)
+        if screens:
+            result["supplements_screen"] = screens
         return result
 
     def app(environ, start_response):
@@ -174,6 +205,9 @@ def make_app(allow_local_credentials: bool, client_factory=None, checker=None, l
             elif method == "GET" and path == "/api/info":
                 payload, status = json.dumps(info()).encode(), "200 OK"
                 headers = [("Content-Type", "application/json")]
+            elif method == "POST" and path == "/api/screen":
+                payload = json.dumps(screen(environ), ensure_ascii=False).encode("utf-8")
+                status, headers = "200 OK", [("Content-Type", "application/json; charset=utf-8")]
             elif method == "POST" and path == "/api/check":
                 payload = json.dumps(check(environ), ensure_ascii=False).encode("utf-8")
                 status, headers = "200 OK", [("Content-Type", "application/json; charset=utf-8")]

@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 import textwrap
 
 from .assemble import assemble
@@ -76,6 +77,11 @@ def render(result: dict, reply_meta: dict) -> str:
                    "was not found in the text (see --json for the list).")
     for n in result["notes"]:
         out.append(_wrap(f"note: {n}", "  "))
+    skipped = [r for r in result.get("supplements_screen", []) if r["decision"] == "skip"]
+    if skipped:
+        out.append("\nSupplementary files not read (free screen; steps described only there show as possible gaps):")
+        for r in skipped:
+            out.append(_wrap(f"{r['file']}: {r['reason']}", "  "))
     out.append("\n* essential step under the rule. The essential-step list is an analytic choice, not a standard.")
     return "\n".join(out)
 
@@ -105,6 +111,48 @@ def check_document(doc, model: str = DEFAULT_MODEL, effort: str = "high", client
 def check_file(path, supplements=(), model: str = DEFAULT_MODEL, effort: str = "high",
                save_reply: str | None = None, client=None) -> tuple[dict | None, dict, str | None]:
     return check_document(load(path, list(supplements)), model, effort, client=client, save_reply=save_reply)
+
+
+def expand_supplements(items) -> list[str]:
+    """Files as given; a folder becomes every file in it and its subfolders (hidden files left out)."""
+    out = []
+    for it in items:
+        p = Path(it)
+        if p.is_dir():
+            out += sorted(str(f) for f in p.rglob("*")
+                          if f.is_file() and not any(part.startswith(".") for part in f.relative_to(p).parts))
+        else:
+            out.append(str(p))
+    return out
+
+
+def screen_supplements(paths, unsure: str = "ask", ask=input, out=sys.stderr):
+    """Free screen of each supplementary file. Returns (files to read, screen records).
+    'unsure' files are put to the user when there is a terminal; otherwise `unsure` decides
+    ('ask' then means read: missing a methods file costs accuracy, reading one costs a little)."""
+    from .ingest.screen import screen_file
+    keep, records = [], []
+    interactive = unsure == "ask" and sys.stdin.isatty()
+    for p in paths:
+        s = screen_file(Path(p).name, Path(p).read_bytes())
+        decision = s.verdict
+        if s.verdict == "unsure":
+            if interactive:
+                print(f"\nNot sure whether {s.name} describes antibody staining ({s.reason}).", file=out)
+                if s.example:
+                    print(f'  e.g. "{s.example}"', file=out)
+                ans = ask(f"Read {s.name}? It adds about {s.chars // 4:,} tokens to the cost. [y/N] ")
+                decision = "read" if ans.strip().lower().startswith("y") else "skip"
+            else:
+                decision = "skip" if unsure == "skip" else "read"
+        if decision == "read":
+            keep.append(p)
+        else:
+            print(f"Skipped {s.name}: {s.reason}.", file=out)
+        rec = s.as_dict()
+        rec["decision"] = decision
+        records.append(rec)
+    return keep, records
 
 
 def add_local_args(p) -> None:
@@ -137,7 +185,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="check one article file")
     c.add_argument("file", help="PMC XML (.xml/.nxml), PDF, or plain text")
-    c.add_argument("--supplement", action="append", default=[], help="supplementary methods file (repeatable)")
+    c.add_argument("--supplement", action="append", default=[], help="supplementary file, or a folder of them (repeatable)")
+    c.add_argument("--screen", default="on", choices=["on", "off"],
+                   help="free screen of supplementary files before any model call (default on)")
+    c.add_argument("--unsure", default="ask", choices=["ask", "read", "skip"],
+                   help="what to do with a file the screen is unsure about (default: ask; read when not interactive)")
     c.add_argument("--model", default=DEFAULT_MODEL)
     c.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
     c.add_argument("--json", metavar="PATH", help="also write the full result as JSON to PATH")
@@ -159,8 +211,18 @@ def main(argv: list[str] | None = None) -> int:
         serve(args.host, args.port, args.public, local_model(args))
         return 0
 
-    result, meta, error = check_file(args.file, args.supplement, args.model, args.effort, args.save_reply,
+    supplements, screens = expand_supplements(args.supplement), []
+    if args.screen == "on" and supplements:
+        supplements, screens = screen_supplements(supplements, args.unsure)
+    elif supplements:  # no screen: still leave out what the checker cannot read
+        from .ingest.screen import READABLE
+        for p in [p for p in supplements if Path(p).suffix.lower() not in READABLE]:
+            print(f"Skipped {Path(p).name}: the checker cannot read this file type.", file=sys.stderr)
+        supplements = [p for p in supplements if Path(p).suffix.lower() in READABLE]
+    result, meta, error = check_file(args.file, supplements, args.model, args.effort, args.save_reply,
                                      client=local_model(args))
+    if result is not None and screens:
+        result["supplements_screen"] = screens
     if error:
         print(f"gapcheck: {error}", file=sys.stderr)
         return 2

@@ -26,8 +26,13 @@
         <label for="text" class="visually-hidden">Methods text</label>
         <textarea id="text" rows="10" spellcheck="false" placeholder="Paste the Methods section here"></textarea>
       </details>
-      <label for="supps">Supplementary methods (optional, up to 10 files)</label>
-      <input id="supps" type="file" multiple accept=".pdf,.txt,text/plain,application/pdf">
+      <label for="supps">Supplementary files (optional): choose files, or a whole folder</label>
+      <input id="supps" type="file" multiple accept=".pdf,.docx,.txt,text/plain,application/pdf">
+      <label for="supp-folder" class="hint">Or a folder (for example, a paper's downloaded supplements)</label>
+      <input id="supp-folder" type="file" webkitdirectory multiple>
+      <p class="hint">A free check runs first and says which files look worth reading; only those you keep are sent
+        to the model (up to 10). PDF, Word (.docx) and text files can be read.</p>
+      <div id="screen-list" aria-live="polite"></div>
       <p class="hint">PMC XML gives the most reliable reading. PDF text can lose symbols (µ read as m, ° dropped),
         so check any value with a unit against the paper.</p>
     </fieldset>

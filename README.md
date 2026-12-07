@@ -68,9 +68,19 @@ nothing from other sites (no fonts, scripts or analytics).
   intact, against the XML. PDF fonts can store symbols wrongly (µ read as m, ° lost), so
   check any value with a unit against the paper.
 - **Plain text**, pasted or in a file.
-- Supplementary methods can be added as further files. If the article refers to
-  supplementary material you did not supply, the result says so: steps described there
-  will show as possible gaps.
+- Supplementary files can be added one by one or as a whole folder (PDF, Word .docx or
+  text; other types are listed as not read). If the article refers to supplementary
+  material you did not supply, the result says so: steps described there will show as
+  possible gaps.
+- **A free screen runs first.** Each file's text is read on your machine, with no model
+  call, and searched for antibody-staining words. Each file is then marked:
+  - **read:** it names antibodies and at least three kinds of staining detail;
+  - **skip:** no antibody or immunostaining word, and at most one kind of detail;
+  - **unsure:** anything in between. You decide (`--unsure ask|read|skip` on the
+    command line; when there is no terminal to ask, unsure files are read).
+
+  Skipped files are named in the result. `--screen off` reads every file. The screen
+  saves cost; it can also skip a file that holds a step, which then shows as a possible gap.
 - Figure legends are not read in v0.1.
 
 ## What the output means

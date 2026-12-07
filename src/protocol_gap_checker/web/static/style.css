@@ -75,3 +75,8 @@ tr.ok .badge { color: var(--ok); }
 footer { padding: 24px 16px 40px; border-top: 1px solid var(--line); margin-top: 40px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
+
+ul.screen { list-style: none; padding: 0; margin: 8px 0; }
+ul.screen li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 6px 0; }
+ul.screen li.screen-unsure { border-color: currentColor; }
+.choices label { margin: 0 12px 0 4px; display: inline; }
