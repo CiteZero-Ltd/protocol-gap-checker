@@ -127,12 +127,9 @@ APPLICATION = _obj({
     "variants": {"type": "array", "items": VARIANT},
 })
 
+# The amount as printed; the program parses it with the audit kit's own code (rules/dilution.py).
 DILUTION = _obj({
     "raw": _n("string"),
-    "ratio": _n("number"),
-    "ug_ml": _n("number"),
-    "ul_per_test": _n("number"),
-    "ug_per_million_cells": _n("number"),
 })
 
 ANTIBODY = _obj({
@@ -182,8 +179,7 @@ RESPONSE = {**RESPONSE_BODY, "$defs": {"entry": ENTRY, "step": STEP, "step_item"
 
 # --- turning "" back into "not given" ---------------------------------------------
 
-NUMERIC_FIELDS = {"percent", "time_min", "temp_c", "ph", "section_um", "repeats",
-                  "ratio", "ug_ml", "ul_per_test", "ug_per_million_cells"}
+NUMERIC_FIELDS = {"percent", "time_min", "temp_c", "ph", "section_um", "repeats"}
 
 
 def normalise_reply(x, key: str | None = None, problems: list | None = None):

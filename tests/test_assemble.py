@@ -55,8 +55,7 @@ REPLY = {
          "app": "WB", "app_assignment": None, "vendor": "Acme", "catalogue": "ab00001", "clone": None,
          "lot": None, "rrid": "AB_9999999", "host": None, "provenance": "commercial", "conjugate": None,
          "conjugate_type": None,
-         "dilution": {"raw": "1:1000", "ratio": 1000, "ug_ml": None, "ul_per_test": None,
-                      "ug_per_million_cells": None},
+         "dilution": {"raw": "1:1000"},
          "variant_label": None, "source_sentence": S_BLOCK, "table_row": None},
     ],
     "protocol_citation": {"stated": False, "kind": None, "reference": None, "doi": None, "source_sentence": None},
@@ -120,3 +119,41 @@ def test_temperature_range_kept_as_written_and_infers_heat_retrieval():
     e = r["protocols"][0]["steps"]["retrieval"]["entries"][0]
     assert e["values"]["temp_c"] == "98-100"
     assert e["values"]["method"] == "hier" and e["inferred_fields"] == ["method"]
+
+
+def test_dilution_parsed_and_counted():
+    d = run()["antibodies"][0]["dilution"]
+    assert d["stated"] and d["ratio"] == 1000 and d["counted"]
+
+
+def _with_antibody(**changes):
+    import copy
+    reply = copy.deepcopy(REPLY)
+    reply["antibodies"][0].update(changes)
+    doc = load(FIX)
+    return assemble(reply, doc, find_rrids(doc.text), "test-model|methods-extract-v2")
+
+
+def test_identified_primary_with_counted_dilution_has_no_antibody_finding():
+    # RRID dropped by the scan, but supplier + catalogue identify it
+    assert not [f for f in run()["findings"] if f["kind"].startswith(("antibody", "dilution"))]
+
+
+def test_unidentified_primary_and_missing_amount_are_possible_gaps():
+    r = _with_antibody(catalogue=None, dilution={"raw": None})
+    kinds = {f["kind"]: f for f in r["findings"] if f["step"] is None}
+    assert set(kinds) == {"antibody_not_identified", "dilution_not_counted"}
+    f = kinds["antibody_not_identified"]
+    assert f["message"].startswith("Possible gap") and "only the supplier" in f["message"]
+    assert f["evidence"][0]["verified"] and f["protocol_id"] == "Ab1"
+
+
+def test_dilution_not_in_text_is_dropped():
+    r = _with_antibody(dilution={"raw": "1:5000"})
+    assert any(d["reason"] == "dilution_not_verbatim" for d in r["dropped"])
+    assert any(f["kind"] == "dilution_not_counted" for f in r["findings"])
+
+
+def test_non_antibody_reagent_gets_no_antibody_finding():
+    r = _with_antibody(reagent_class="multimer", catalogue=None, dilution={"raw": None})
+    assert not [f for f in r["findings"] if f["step"] is None]

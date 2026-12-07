@@ -220,9 +220,11 @@ construct derived from one, used as a binding reagent.
 - `conjugate` as printed ("PE/Cy7", "Alexa Fluor 647", "HRP", "biotin") and
   `conjugate_type` (`fluorochrome`, `metal`, `enzyme`, `biotin`, `oligo`, `other`), `""`
   when not stated. Record it even when it looks redundant with the name.
-- `dilution`: `raw` as printed, and `ratio` (the N of 1:N) or `ug_ml` or `ul_per_test` or
-  `ug_per_million_cells`, whichever the text gives. "Titrated" or "optimal concentration"
-  with no number is not a dilution: write it in `raw` and leave the numbers `""`.
+- `dilution`: `raw`, the amount copied exactly as printed, in whatever form the text gives it
+  (1:200, 2 µg/mL, 5 µL per test, 0.25 µg per million cells, 60 nM, ready to use, ...). When
+  one statement gives amounts for several techniques or antibodies, copy the whole statement.
+  When the text says only that it was titrated or used at the optimal or recommended
+  concentration, copy those words. The program reads the amount from `raw`; do not convert.
 - `variant_label`: the `label` of the variant it belongs to; `""` for the first
   protocol.
 - An antibody offered as one or the other ("from CST or Abcam") is two rows; add a note.

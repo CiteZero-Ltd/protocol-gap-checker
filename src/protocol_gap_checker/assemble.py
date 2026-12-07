@@ -25,7 +25,8 @@ import yaml
 from . import __version__
 from .ingest.document import Document
 from .rules import Antibody, Paper, Protocol, evaluate_paper, load_rule
-from .rules.evaluator import Rule, _config_dir
+from .rules import dilution as D
+from .rules.evaluator import Rule, _config_dir, _identified
 from .reader.schema import normalise_reply
 from .verify import SourceText
 
@@ -244,11 +245,73 @@ class Assembler:
             if a.get("catalogue") and not self.src.contains_verbatim(a["catalogue"]):
                 self.dropped.append({"where": f"{where}.catalogue", "reason": "catalogue_not_verbatim", "quote": a["catalogue"]})
                 a["catalogue"] = None
+            a["dilution"] = self.dilution(a, where)
             a.pop("source_sentence", None)
             a.pop("table_row", None)
             a["evidence"] = evidence
             out.append(a)
         return out
+
+
+    def dilution(self, a: dict, where: str) -> dict:
+        """The amount as printed, parsed as the audit kit's ingest.py does: the segment naming
+        this row's technique, else the one naming its target, else the whole raw. `counted` is
+        the kit's `dilution_specified` (A-0105 item 5: one of the ten accepted forms)."""
+        raw = (a.get("dilution") or {}).get("raw")
+        if not raw:
+            return {"stated": False, "counted": False}
+        if not self.src.contains_verbatim(raw):
+            self.dropped.append({"where": f"{where}.dilution", "reason": "dilution_not_verbatim", "quote": raw})
+            return {"stated": False, "counted": False}
+        parsed = (D.dilution_for_app(raw, a.get("app")) or D.dilution_for_target(raw, a.get("target"))
+                  or D.to_dilution(raw))
+        d = {"stated": True, "raw": raw, **{k: v for k, v in parsed.items() if v is not None}}
+        d["counted"] = D.dilution_specified(d)
+        return d
+
+
+def _scored_primary(a: dict, rule: Rule) -> bool:
+    excluded = set(rule.raw.get("scored_primary", {}).get("exclude_conjugate_type") or [])
+    return (a["role"] == "primary" and (a.get("reagent_class") or "antibody") == "antibody"
+            and a.get("conjugate_type") not in excluded)
+
+
+def _antibody_findings(abs_: list[dict], rule: Rule, asm: "Assembler", start: int) -> list[dict]:
+    """Per scored primary: not identified (the rule file's `primary_identified`: RRID, or
+    supplier and catalogue number), and no amount in an accepted form (A-0105 item 5)."""
+    out = []
+    for i, a in enumerate(abs_):
+        if not _scored_primary(a, rule):
+            continue
+        name = a.get("target") or "target not stated"
+        aid = f"Ab{i + 1}"
+        checks = []
+        ab = Antibody(a["role"], a.get("app"), a.get("conjugate_type"), a.get("rrid"), a.get("vendor"),
+                      a.get("catalogue"))
+        if not _identified(rule, ab):
+            have = [w for w, k in (("supplier", "vendor"), ("catalogue number", "catalogue")) if a.get(k)]
+            what = "no RRID, and no supplier with catalogue number" + (f" (only the {have[0]} is given)" if have else "")
+            checks.append(("identified", "antibody_not_identified", f"this primary antibody is not identified: {what}"))
+        d = a["dilution"]
+        if not d["counted"]:
+            if d.get("titrated_not_reported"):
+                what = "the text says it was titrated or used as recommended, without the amount"
+            elif d["stated"]:
+                what = "an amount is mentioned but not in an accepted form"
+            else:
+                what = "no dilution or amount found"
+            checks.append(("dilution", "dilution_not_counted", f"amount of this primary antibody: {what}"))
+        for item, kind, what in checks:
+            measured = f"antibody.{item}" in asm.claims
+            out.append({
+                "id": f"F{start + len(out) + 1}", "protocol_id": aid, "technique": a.get("app"),
+                "step": None, "antibody": aid, "target": name, "kind": kind,
+                "claim_level": "measured" if measured else "unmeasured",
+                "message": f"{'Missing' if measured else 'Possible gap'}: {what} ({name}).",
+                "evidence": [a["evidence"]],
+                "question": asm.questions.get(f"antibody_{item}"),
+            })
+    return out
 
 
 def _trigger(prot: dict, step: str, because: str | None, abs_: list[dict]) -> dict | None:
@@ -321,6 +384,7 @@ def assemble(reply_data: dict, doc: Document, rrids: list[str], model_key: str,
                 "question": asm.questions.get(sr.step),
             })
         info += _information(p, asm, rule)
+    findings += _antibody_findings(abs_, rule, asm, len(findings))
 
     return {
         "schema": RESULT_SCHEMA,
