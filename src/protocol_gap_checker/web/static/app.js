@@ -27,7 +27,9 @@ const READABLE = [".pdf", ".docx", ".txt", ".text", ".md"];
 const ext = (n) => (n.match(/\.[^./]+$/) || [""])[0].toLowerCase();
 const hidden = (f) => (f.webkitRelativePath || f.name).split("/").some((p) => p.startsWith("."));
 const suppFiles = () => [...$("supps").files, ...$("supp-folder").files].filter((f) => !hidden(f));
-let screens = [];  // one per supplementary file: {file, verdict, reason, example, chars, decision}
+let screens = [];
+const FEEDBACK_TO = "info@citezero.org";
+let verdicts = {};  // finding id -> {verdict, comment}  // one per supplementary file: {file, verdict, reason, example, chars, decision}
 
 function el(tag, attrs = {}, ...children) {
   const n = document.createElement(tag);
@@ -175,7 +177,9 @@ async function submit(ev) {
     const data = await res.json().catch(() => ({ error: `The server answered ${res.status}.` }));
     if (!res.ok || data.error) throw new Error(data.error || `The server answered ${res.status}.`);
     lastResult = data;
+    verdicts = {};
     render(data);
+    updatePreview();
     $("status").textContent = `Done in ${Math.round((Date.now() - t0) / 1000)} s.`;
   } catch (e) {
     $("status").textContent = e.message || "The check failed.";
@@ -205,6 +209,7 @@ function render(r) {
       el("p", { class: "msg" }, el("span", { class: "pid" }, f.protocol_id), " ", f.message));
     for (const e of f.evidence || []) li.append(quote(e.role, e.quote || e.table_row || ""));
     if (f.question) li.append(el("p", { class: "ask" }, el("strong", {}, "Ask: "), f.question));
+    li.append(findingFeedback(f));
     ol.append(li);
   }
 
@@ -249,6 +254,86 @@ function render(r) {
   $("out").hidden = false;
   $("out-title").focus?.();
   $("out").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ---------- feedback: built here, shown to the user, sent only by their own action
+function findingFeedback(f) {
+  const box = el("div", { class: "fb", role: "radiogroup", "aria-label": `Is finding ${f.id} right?` });
+  box.append(el("span", { class: "meta" }, "Is this right? "));
+  const comment = el("input", { type: "text", class: "fb-comment", placeholder: "What is wrong? (optional)",
+                                "aria-label": `Comment on finding ${f.id}` });
+  comment.hidden = true;
+  comment.addEventListener("input", () => { (verdicts[f.id] ||= {}).comment = comment.value; updatePreview(); });
+  for (const [v, label] of [["right", "Right"], ["wrong", "Wrong"], ["unsure", "Not sure"]]) {
+    const id = `fb-${f.id}-${v}`;
+    const input = el("input", { type: "radio", name: `fb-${f.id}`, id, value: v });
+    input.addEventListener("change", () => {
+      (verdicts[f.id] ||= {}).verdict = v;
+      comment.hidden = v === "right";
+      updatePreview();
+    });
+    box.append(input, el("label", { for: id }, label), " ");
+  }
+  box.append(comment);
+  return box;
+}
+
+function feedbackPayload() {
+  const r = lastResult || {};
+  const withQuotes = $("fb-quotes").checked;
+  return {
+    tool: "GCAP", engine_version: r.engine_version, prompt_id: r.prompt_id, rule_id: r.rule_id,
+    model: (r.model || {}).model_served, input: r.input ? { sha256: r.input.sha256, chars: r.input.chars,
+      source_kind: r.input.source_kind } : null,
+    findings: (r.findings || []).filter((f) => verdicts[f.id]).map((f) => ({
+      id: f.id, protocol_id: f.protocol_id, message: f.message, verdict: verdicts[f.id].verdict || null,
+      comment: verdicts[f.id].comment || "",
+      ...(withQuotes ? { quotes: (f.evidence || []).map((e) => e.quote || e.table_row || "") } : {}) })),
+    missed: $("fb-missed").value.trim(), general: $("fb-general").value.trim(),
+    quotes_included: withQuotes,
+  };
+}
+
+function feedbackText() {
+  const p = feedbackPayload();
+  const lines = [`GCAP feedback. Version ${p.engine_version}, prompt ${p.prompt_id}, rule ${p.rule_id}, model ${p.model}.`,
+    p.input ? `Input: ${p.input.source_kind}, ${p.input.chars} characters, sha256 ${p.input.sha256}.` : "", ""];
+  for (const f of p.findings) {
+    lines.push(`${f.id} (${f.protocol_id}) ${f.verdict || "no answer"}: ${f.message}`);
+    if (f.comment) lines.push(`  comment: ${f.comment}`);
+    for (const q of f.quotes || []) lines.push(`  quote: "${q}"`);
+  }
+  if (p.missed) lines.push("", `Missed or wrong: ${p.missed}`);
+  if (p.general) lines.push("", `General: ${p.general}`);
+  lines.push("", p.quotes_included ? "Quoted sentences from the paper are included." :
+    "No quoted sentences are included (finding messages may still name antibodies or targets).");
+  return lines.filter((l, i) => l !== "" || i > 0).join("\n");
+}
+
+function updatePreview() { if ($("fb-preview")) $("fb-preview").textContent = feedbackText(); }
+
+function emailFeedback() {
+  const body = feedbackText();
+  if (body.length > 1800) {
+    $("fb-status").textContent = "Too long for an email link: use Download or Copy, then attach or paste it.";
+    return;
+  }
+  window.location.href = `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent("GCAP feedback")}&body=${encodeURIComponent(body)}`;
+  $("fb-status").textContent = "Your mail program should open with the message. Nothing was sent from this page.";
+}
+
+function downloadFeedback() {
+  const blob = new Blob([JSON.stringify(feedbackPayload(), null, 1)], { type: "application/json" });
+  const a = el("a", { href: URL.createObjectURL(blob), download: "gcap-feedback.json" });
+  document.body.append(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+  $("fb-status").textContent = `Saved. Send it to ${FEEDBACK_TO} if you like.`;
+}
+
+async function copyFeedback() {
+  try { await navigator.clipboard.writeText(feedbackText()); $("fb-status").textContent = `Copied. Paste it into an email to ${FEEDBACK_TO}.`; }
+  catch { $("fb-status").textContent = "Copy did not work here: open 'What will be sent' and copy it by hand."; }
 }
 
 function protocolCard(p, nFindings) {
@@ -296,6 +381,11 @@ function download() {
 
 $("form").addEventListener("submit", submit);
 $("download").addEventListener("click", download);
+$("fb-email").addEventListener("click", emailFeedback);
+$("fb-download").addEventListener("click", downloadFeedback);
+$("fb-copy").addEventListener("click", copyFeedback);
+for (const id of ["fb-missed", "fb-general", "fb-quotes"]) $(id).addEventListener("input", updatePreview);
+$("fb-quotes").addEventListener("change", updatePreview);
 $("supps").addEventListener("change", screenSupps);
 $("supp-folder").addEventListener("change", screenSupps);
 $("file").addEventListener("change", () => { if ($("file").files.length) $("paste-box").open = false; });

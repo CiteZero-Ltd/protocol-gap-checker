@@ -80,3 +80,11 @@ ul.screen { list-style: none; padding: 0; margin: 8px 0; }
 ul.screen li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 6px 0; }
 ul.screen li.screen-unsure { border-color: currentColor; }
 .choices label { margin: 0 12px 0 4px; display: inline; }
+
+.fb { margin: 6px 0 2px; font-size: 0.9rem; }
+.fb label { margin: 0 10px 0 3px; display: inline; }
+.fb-comment { display: block; width: 100%; margin-top: 6px; }
+#feedback { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 12px; }
+#feedback textarea { width: 100%; }
+label.check { display: block; margin: 8px 0; }
+.preview { white-space: pre-wrap; font-size: 0.85rem; background: var(--quote-bg); padding: 8px; border-radius: 6px; max-height: 300px; overflow: auto; }

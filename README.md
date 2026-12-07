@@ -144,6 +144,16 @@ gapcheck eval claims --report report.json --approved-by "Name One" --approved-by
   of the bar there, and only with two named people signing off. It refuses reports
   made from test data. Only after this does the output say "missing" for an item type.
 
+## Feedback
+
+Under the results, the web page has a feedback form:
+- each finding can be marked right, wrong or not sure, with an optional comment;
+- there are boxes for what the checker missed and for general comments.
+
+**Nothing is stored or sent by the page.** "Email feedback" opens your own mail program with the message addressed to info@citezero.org. "Download" and "Copy" let you attach or paste it instead. The form shows exactly what will be sent.
+
+**Quoted sentences are left out unless you tick the box.** Leave it off for an unpublished manuscript. Finding messages can still name antibodies or targets, so check the preview.
+
 ## Privacy: what leaves your machine
 
 <!-- Keep this section exact. Update it in the same change as any code that sends data. -->

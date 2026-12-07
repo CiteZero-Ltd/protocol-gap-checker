@@ -80,6 +80,29 @@
     <ol id="findings" class="findings"></ol>
     <div id="info"></div>
     <div id="notes"></div>
+    <section id="feedback" aria-labelledby="fb-title">
+      <h3 id="fb-title">Feedback: help improve GCAP</h3>
+      <p class="meta">Mark findings above as right or wrong, then add anything else here. Nothing is sent until you
+        press a button, and you see exactly what goes.</p>
+      <label for="fb-missed">Anything the checker missed or got wrong that isn't a finding above</label>
+      <textarea id="fb-missed" rows="3"></textarea>
+      <label for="fb-general">General comments</label>
+      <textarea id="fb-general" rows="3"></textarea>
+      <label class="check"><input id="fb-quotes" type="checkbox"> Include the quoted sentences (leave this off for an
+        unpublished manuscript; finding messages may still name antibodies or targets, so check the preview)</label>
+      <details>
+        <summary>What will be sent</summary>
+        <pre id="fb-preview" class="preview"></pre>
+      </details>
+      <div class="actions">
+        <button id="fb-email" type="button">Email feedback</button>
+        <button id="fb-download" type="button" class="secondary">Download feedback (JSON)</button>
+        <button id="fb-copy" type="button" class="secondary">Copy</button>
+        <span id="fb-status" role="status" aria-live="polite"></span>
+      </div>
+      <p class="hint">Email opens your own mail program, addressed to info@citezero.org; this page's server never sees
+        your feedback. If the message is too long for your mail program, use Download or Copy and attach or paste it.</p>
+    </section>
     <p class="meta foot">* essential step under the completeness rule. The list of essential steps is an analytic
       choice, not a published standard.</p>
   </section>
