@@ -1,6 +1,6 @@
 # Copyright (C) 2026 Amit Benbenishty
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The JSON schema the model's reply must follow (prompts/methods-extract-v1.md).
+"""The JSON schema the model's reply must follow (prompts/methods-extract-v2.md).
 
 The schema is shown to the model in the prompt and the reply is validated against it
 here (jsonschema), with one retry on failure. The API's grammar-constrained output was
@@ -77,6 +77,7 @@ ENTRY = _obj({
     # provenance flags (left out when false)
     "as_above": _n("boolean"),
     "as_above_source_sentence": _n("string"),
+    "as_above_app": _enum(TECHNIQUES),
     "stated_not_done": _n("boolean"),
     "withheld": _n("boolean"),
 })

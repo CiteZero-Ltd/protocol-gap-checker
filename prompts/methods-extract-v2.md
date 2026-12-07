@@ -1,9 +1,9 @@
 <!--
-prompt_id: methods-extract-v1
+prompt_id: methods-extract-v2
 Licence: CC BY 4.0 (see LICENSE-DATA).
 Derived from the frozen extraction prompt v15 (2026-09-22) used to read the 1,200-paper
 audit, and from the human coding guide v1.0 (2026-09-29). What was kept, dropped and
-changed, and why: CHANGES_FROM_V15.md. Changing this file changes what the tool reports:
+changed, and why: CHANGES_FROM_V15.md (v2 changes from v1 at its end). Changing this file changes what the tool reports:
 give it a new prompt_id.
 -->
 
@@ -118,7 +118,9 @@ Never combine the time of one with the temperature of the other.
 described earlier in the same text ("washed as above", "processed for immunoblotting as
 described above"), record it as stated, quote the "as above" sentence in
 `source_sentence`, set `as_above: true`, and quote the earlier sentence that carries the
-details in `as_above_source_sentence`. A reference to another paper is not "as above":
+details in `as_above_source_sentence`. In `as_above_app`, write the technique of the
+protocol that earlier sentence describes (`WB`, `IHC`, `IF`, `ICC`, `FACS`), or `""` when it
+describes no protocol of these techniques. A reference to another paper is not "as above":
 that step is not stated, and the reference goes in `protocol_citation`.
 
 **Stated not done.** "No blocking step was used": set `stated: true` and

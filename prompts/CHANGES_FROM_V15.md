@@ -1,4 +1,4 @@
-# methods-extract-v1: what changed from the frozen prompt v15, and why
+# methods-extract-v1 and v2: what changed from the frozen prompt v15, and why
 
 Licence: CC BY 4.0. v15 (2026-09-22) built one research-corpus record per manuscript and
 was frozen for the 1,200-paper audit. This tool reads one user's Methods text and reports
@@ -82,3 +82,12 @@ and to drop what only served the corpus.
   information-only conditional steps (peroxidase-rich tissue), nothing else.
 - Whether the deterministic raw-to-token mapper should override or only flag
   disagreements with the model's token.
+
+## methods-extract-v2 (2026-12-07): changes from v1
+
+Each change brings the checker into line with a rule of the paper, found by the rule
+alignment of 2026-12-07 (03_gap_checker/alignment). One dated commit each.
+
+| Change | Source |
+|---|---|
+| New `as_above_app` on an entry: the technique of the protocol the earlier sentence describes. "As above" is credited only when it is this protocol's technique; otherwise the entry counts as nothing | A-0107 item 1: credited "of the same method in that paper" |

@@ -112,9 +112,16 @@ class Assembler:
         return bool(tokens) and all(t in self.src.normalised for t in tokens)
 
     # --- steps --------------------------------------------------------------------
-    def entry(self, step: str, e: dict, where: str) -> dict | None:
+    def entry(self, step: str, e: dict, where: str, technique: str | None = None) -> dict | None:
         main = self.ev(e.get("source_sentence"), "value", where)
         if main is None:
+            return None
+        # A-0107 item 1: "as described above" is credited only from a protocol "of the same
+        # method in that paper". Pointing to another method, or to no method the reply names,
+        # is not credited, and inherited slots that are not credited count as nothing.
+        if e.get("as_above") and technique and e.get("as_above_app") != technique:
+            self.dropped.append({"where": where, "reason": "as_above_not_same_method",
+                                 "quote": e.get("source_sentence")})
             return None
         e = dict(e)
         evidence = [main]
@@ -138,11 +145,11 @@ class Assembler:
                 if k in self.fields.get(step, []) or k in ("raw", "stage", "device", "withheld", "stated_not_done")}
         return {"values": keep, "evidence": evidence, "provenance": provenance, "inferred_fields": inferred}
 
-    def step_result(self, step: str, s: dict | None, where: str) -> dict:
+    def step_result(self, step: str, s: dict | None, where: str, technique: str | None = None) -> dict:
         entries = []
         if s and s.get("stated"):
             for i, e in enumerate(s.get("entries", [])):
-                r = self.entry(step, e, f"{where}.{step}[{i}]")
+                r = self.entry(step, e, f"{where}.{step}[{i}]", technique)
                 if r:
                     entries.append(r)
         if not entries:
@@ -176,7 +183,7 @@ class Assembler:
             pt = (app.get("sample") or {}).get("prep_type") or {}
             prep_ev = self.ev(pt.get("source_sentence"), "prep_type", f"{pid}.prep_type") if pt.get("value") else None
             prep = pt.get("value") if prep_ev else None
-            steps = {s: self.step_result(s, app.get(s), pid) for s in steps_all}
+            steps = {s: self.step_result(s, app.get(s), pid, tech) for s in steps_all}
             outsourced = app.get("outsourced") or {}
             out_ev = self.ev(outsourced.get("source_sentence"), "outsourced", f"{pid}.outsourced") \
                 if outsourced.get("stated") else None
@@ -205,7 +212,7 @@ class Assembler:
                     else:
                         vsteps[s] = {"step": s, "outcome": 0, "provenance": None, "entries": []}
                 for ds in var.get("differing_steps", []):
-                    vsteps[ds["step"]] = self.step_result(ds["step"], ds, vid)
+                    vsteps[ds["step"]] = self.step_result(ds["step"], ds, vid, tech)
                 v_out = var.get("outsourced") or {}
                 v_out_ev = self.ev(v_out.get("source_sentence"), "outsourced", f"{vid}.outsourced") \
                     if v_out.get("stated") else None
