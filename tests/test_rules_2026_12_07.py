@@ -36,3 +36,16 @@ def test_other_conjugate_does_not_trigger_condition_2():
     # A-0136 item 2, point 3
     _, s = run("WB", ALL2, [Antibody("primary", "WB", "other")])
     assert not s["secondary_incubation"].essential
+
+
+def test_all_steps_specified_readings():
+    # A-0122 item 1 (strict) and its wash-specified variant
+    for step, o, strict, washspec in (("blocking", 0, False, False), ("blocking", 1, False, False),
+                                      ("fixation", 0, False, False), ("washes", 0, True, False),
+                                      ("washes", 1, True, False), ("washes", 2, True, True)):
+        _, s = run("IHC", dict(ALL2, **{step: o}), [Antibody("primary", "IHC", None)], prep="ffpe")
+        assert s[step].passes["all_steps_specified"] is strict, (step, o)
+        assert s[step].passes["all_steps_specified_washspec"] is washspec, (step, o)
+    # the September rule is unchanged: a non-essential step not mentioned passes
+    _, s = run("IHC", dict(ALL2, permeabilization=0), [Antibody("primary", "IHC", None)], prep="ffpe")
+    assert s["permeabilization"].passes["main"] and not s["permeabilization"].passes["all_steps_specified"]

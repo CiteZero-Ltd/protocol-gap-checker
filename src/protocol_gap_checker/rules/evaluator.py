@@ -178,13 +178,10 @@ def _essential(rule: Rule, ctx: _Ctx, protocol: Protocol, step: str) -> tuple[bo
 
 
 def _pass(rule: Rule, step: str, outcome: int, essential: bool, reading: str) -> bool:
-    if step == "washes":
-        override = rule.raw.get("sensitivities", {}).get(reading, {}).get("washes")
-        mode = override or rule.raw["pass_rule"]["washes"]
-    elif essential:
-        mode = rule.raw["pass_rule"]["essential"]
-    else:
-        mode = rule.raw["pass_rule"]["other"]
+    kind = "washes" if step == "washes" else ("essential" if essential else "other")
+    # A reading (sensitivity) may override the pass mode of any of the three kinds.
+    override = rule.raw.get("sensitivities", {}).get(reading, {}).get(kind)
+    mode = override or rule.raw["pass_rule"][kind]
     if mode == "specified":
         return outcome == SPECIFIED
     if mode == "described":

@@ -7,6 +7,8 @@
 #
 #   - Secondary incubation, final rule (Amit's decision A-0136, reading B): condition 1, a
 #     recorded secondary antibody, now applies to every technique, not only flow.
+#   - The all-steps-specified rule (A-0122 item 1, "strict"; name from A-0123 item 2) and
+#     its wash-specified variant, as readings beside the September rule (the headline).
 #
 # The essential-step list is an analytic choice, not a standard. Change it here; do not
 # change it in code. If you change what the rule asks, give the file a new rule_id.
@@ -116,6 +118,17 @@ sensitivities:
     washes: specified           # washes must carry a detail
   washfree:
     washes: not_scored          # washes always pass
+  # A-0122 item 1, strict: every applicable step except washes must be specified; a step
+  # not mentioned fails; washes are not scored. Named in A-0123 item 2.
+  all_steps_specified:
+    essential: specified
+    other: specified
+    washes: not_scored
+  # A-0122 item 1: "strict: wash specified".
+  all_steps_specified_washspec:
+    essential: specified
+    other: specified
+    washes: specified
 
 # PROVENANCE: v15 prompt and SCHEMA.md, not the completeness rule. Shown in a separate
 # "Also worth stating" section as information. Never a gap, never in the verdict.
