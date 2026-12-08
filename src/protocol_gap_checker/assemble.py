@@ -285,6 +285,68 @@ class Assembler:
         return d
 
 
+# --- detection named by a fluorescent label or a fluorescence microscope -----------------
+# The human coding form (A-0031 decision 4) counts detection as stated when a "Fluorescent
+# label or fluorescence microscope [is] named". The reader records detection only from a named
+# readout in the protocol's own detection sentence, so an IF protocol whose secondaries are
+# "Alexa Fluor 488 goat anti-rabbit", or whose section ends "imaged on a Zeiss LSM 980 confocal
+# microscope", showed a possible gap that the human coding does not. Added 8 Dec 2026 after the
+# blind-30 score; measured only on papers that score has not seen. HRP alone still names no
+# readout (coding guide 5.3): only a fluorochrome conjugate or a fluorescence microscope counts.
+_MICROSCOPE = re.compile(
+    r"\b(?:confocal|epi-?fluorescen\w*|fluorescen\w*\s+(?:microscop\w*|imag\w*|scanner)|"
+    r"(?:LSM|TCS\s*SP)\s*\d+|Opera\s+Phenix|Operetta|Axio\s*Scan|Vectra|Polaris)\b", re.I)
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z(])|\n+")
+_DETECTION_TECHS = {"WB", "IHC", "IF", "ICC"}
+_MICROSCOPE_TECHS = {"IHC", "IF", "ICC"}
+
+
+def _block_around(text: str, pos: int) -> str:
+    """The '## heading' block of the document text that contains position pos."""
+    start = text.rfind("\n## ", 0, pos)
+    start = 0 if start < 0 else start + 1
+    end = text.find("\n## ", pos)
+    return text[start:end if end >= 0 else len(text)]
+
+
+def fluorescent_detection(prots: list[dict], abs_: list[dict], asm: "Assembler") -> None:
+    """Raise detection to specified (2), with its evidence, when the protocol's own reagents
+    carry a fluorochrome, or (IF/IHC/ICC) its Methods block names a fluorescence microscope."""
+    text = asm.src.text if hasattr(asm.src, "text") else asm.doc.text
+    for p in prots:
+        tech = p["technique"]
+        det = p["steps"].get("detection")
+        if tech not in _DETECTION_TECHS or det is None or det["outcome"] not in (0, 1):
+            continue
+        mine = [a for a in abs_ if a.get("app") == tech and a.get("role") in ("primary", "secondary")]
+        secs = [a for a in mine if a.get("role") == "secondary"]
+        pool = secs or [a for a in mine if a.get("role") == "primary"]
+        # Mixed readouts (an HRP and an Alexa secondary in one technique) settle nothing.
+        conj = {a.get("conjugate_type") for a in pool if a.get("conjugate_type")}
+        fluor = [a for a in pool if a.get("conjugate_type") == "fluorochrome" and a.get("evidence")] \
+            if conj == {"fluorochrome"} else []
+        entry = None
+        if fluor:
+            a = fluor[0]
+            ev = dict(a["evidence"], role="value")
+            entry = {"values": {"value": "near_infrared" if re.search(r"IRDye|LI-?COR", a.get("conjugate") or "", re.I)
+                                else "fluorescent", "raw": a.get("conjugate")},
+                     "evidence": [ev], "provenance": "fluorochrome_conjugate", "inferred_fields": []}
+        elif tech in _MICROSCOPE_TECHS and p.get("anchor") and p["anchor"].get("start") is not None:
+            block = _block_around(text, p["anchor"]["start"])
+            for sent in _SENTENCE_SPLIT.split(block):
+                sent = sent.strip()
+                if sent and _MICROSCOPE.search(sent):
+                    ev = asm.ev(sent, "value", f"{p['protocol_id']}.detection.microscope")
+                    if ev:
+                        entry = {"values": {"value": "fluorescent", "raw": _MICROSCOPE.search(sent).group(0)},
+                                 "evidence": [ev], "provenance": "fluorescence_microscope", "inferred_fields": []}
+                        break
+        if entry:
+            p["steps"]["detection"] = {"step": "detection", "outcome": 2, "provenance": entry["provenance"],
+                                       "entries": det["entries"] + [entry]}
+
+
 def _scored_primary(a: dict, rule: Rule) -> bool:
     excluded = set(rule.raw.get("scored_primary", {}).get("exclude_conjugate_type") or [])
     return (a["role"] == "primary" and (a.get("reagent_class") or "antibody") == "antibody"
@@ -346,6 +408,7 @@ def assemble(reply_data: dict, doc: Document, rrids: list[str], model_key: str,
     reply_data = normalise_reply(reply_data, problems=asm.dropped)
     prots = asm.protocols(reply_data)
     abs_ = asm.antibodies(reply_data)
+    fluorescent_detection(prots, abs_, asm)
     rule = asm.rule
 
     sample_map = asm.fields["sample_from_prep_type"]
