@@ -8,11 +8,15 @@ and, where there is one, a verbatim sentence as evidence:
 
   read    it names antibodies or immunostaining AND describes at least 3 kinds of staining step
           or reagent detail (dilution, blocking, incubation, fixation, ...)
-  skip    no antibody or immunostaining word at all, and at most 1 kind of step detail; or a
-          file type the checker cannot read; or no text could be taken from it
+  skip    no staining detail at all (antibodies named only in figure legends, say); or one kind
+          of step word and no reagent detail (identifiers, supplier, dilution, primary/secondary);
+          or no antibody word and at most 1 kind; or a file type the checker cannot read; or no
+          text could be taken from it
   unsure  everything in between: the user decides
 
-Thresholds fixed 7 December 2026, before the screen was run on any paper.
+First thresholds fixed 7 December 2026, before the screen was run on any paper. Tightened
+8 December 2026 on half of a set of files labelled by hand, then tested once on the other half
+(03_gap_checker/SCREEN_TUNING_PLAN_2026-12-07.md).
 """
 
 from __future__ import annotations
@@ -35,11 +39,17 @@ STEP_KINDS = {
     "fixation": re.compile(r"\bfix(?:ed|ation)\b|\bparaformaldehyde\b|\bPFA\b|\bformalin\b", re.I),
     "antigen retrieval": re.compile(r"\bantigen\s+retrieval\b|\bcitrate\s+buffer\b|\bheat-induced\b", re.I),
     "permeabilisation": re.compile(r"\bpermeabili[sz]\w*|\bTriton\b|\bsaponin\b", re.I),
-    "identifiers": re.compile(r"\bcat(?:alog(?:ue)?)?\.?\s*(?:no|#|number)\b|\bclone\b|\bRRID\b", re.I),
+    "identifiers": re.compile(r"\bcat(?:alog(?:ue)?)?\.?\s*(?:no\b|#|number\b)|\bclone\b|\bRRID\b|\bab\d{4,6}\b", re.I),
+    "supplier": re.compile(
+        r"\b(?:abcam|cell\s+signal(?:l)?ing|CST|biolegend|invitrogen|thermo\s*fisher|santa\s+cruz|"
+        r"BD\s+(?:biosciences|pharmingen)|proteintech|millipore|merck|sigma(?:-aldrich)?|R&D\s+systems|ebioscience|"
+        r"jackson\s+immuno\w*|dako|agilent|novus|bethyl|miltenyi|leica|vector\s+laboratories|abclonal|biotechne|genetex)\b",
+        re.I),
     "washes": re.compile(r"\bwash(?:ed|es|ing)\b", re.I),
 }
 READ_MIN_KINDS = 3
 SKIP_MAX_KINDS = 1
+REAGENT_KINDS = {"identifiers", "supplier", "dilution", "primary/secondary"}
 _SENT = re.compile(r"(?<=[.!?])\s+(?=[A-Z(])")
 
 
@@ -93,6 +103,11 @@ def screen_text(name: str, text: str) -> Screen:
         return Screen(name, "read", counts, ab, kinds, n, _example(text))
     if not ab and len(kinds) <= SKIP_MAX_KINDS:
         return Screen(name, "skip", f"probably not about antibody staining: {counts}", ab, kinds, n)
+    if not kinds:
+        return Screen(name, "skip", f"names antibodies or immunostaining but gives no staining details "
+                                    f"(figure legends?): {counts}", ab, kinds, n)
+    if len(kinds) == 1 and not set(kinds) & REAGENT_KINDS:
+        return Screen(name, "skip", f"one step word and no antibody reagent details: {counts}", ab, kinds, n)
     return Screen(name, "unsure", counts, ab, kinds, n, _example(text))
 
 

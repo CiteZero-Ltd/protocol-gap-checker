@@ -28,8 +28,20 @@ def test_data_table_is_skipped():
 
 
 def test_in_between_is_unsure():
-    s = screen_text("s3.txt", "Figure S4. Western blot of lysates; full uncropped images.")
-    assert s.verdict == "unsure"
+    s = screen_text("s3.txt", "Figure S4. Western blot with antibodies from Abcam at 1:1000.")
+    assert s.verdict == "unsure" and s.step_kinds == ["dilution", "supplier"]
+
+
+def test_legend_without_details_is_skipped():
+    s = screen_text("s5.txt", "Figure S4. Western blot of lysates; full uncropped images.")
+    assert s.verdict == "skip" and "no staining details" in s.reason
+    s = screen_text("s6.txt", "Figure S5. Immunofluorescence of cells incubated with drug for 24 h.")
+    assert s.verdict == "skip" and "one step word" in s.reason
+
+
+def test_catalogue_hash_and_abcam_codes_are_identifiers():
+    assert "identifiers" in screen_text("s7.txt", "beta-tubulin antibody, Cat # 2146").step_kinds
+    assert "identifiers" in screen_text("s8.txt", "gamma-H2AX antibody (ab81299)").step_kinds
 
 
 def test_unreadable_type_and_empty_text_are_skipped():
@@ -38,7 +50,7 @@ def test_unreadable_type_and_empty_text_are_skipped():
 
 
 def test_cli_asks_only_about_unsure_files(tmp_path, monkeypatch):
-    files = {"m.txt": METHODS, "d.txt": DATA, "u.txt": "Figure S4. Western blot of lysates."}
+    files = {"m.txt": METHODS, "d.txt": DATA, "u.txt": "Figure S4. Western blot with antibodies from Abcam at 1:1000."}
     paths = []
     for n, t in files.items():
         (tmp_path / n).write_text(t)
@@ -51,7 +63,7 @@ def test_cli_asks_only_about_unsure_files(tmp_path, monkeypatch):
 
 
 def test_cli_not_interactive_reads_unsure(tmp_path, monkeypatch):
-    (tmp_path / "u.txt").write_text("Figure S4. Western blot of lysates.")
+    (tmp_path / "u.txt").write_text("Figure S4. Western blot with antibodies from Abcam at 1:1000.")
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
     keep, rec = screen_supplements([str(tmp_path / "u.txt")], "ask", out=io.StringIO())
     assert keep and rec[0]["decision"] == "read"

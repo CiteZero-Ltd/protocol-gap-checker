@@ -75,12 +75,16 @@ nothing from other sites (no fonts, scripts or analytics).
 - **A free screen runs first.** Each file's text is read on your machine, with no model
   call, and searched for antibody-staining words. Each file is then marked:
   - **read:** it names antibodies and at least three kinds of staining detail;
-  - **skip:** no antibody or immunostaining word, and at most one kind of detail;
+  - **skip:** no staining detail at all (antibodies named only in figure legends, say),
+    or a single step word with no reagent detail (catalogue number, supplier, dilution),
+    or no antibody or immunostaining word and at most one kind of detail;
   - **unsure:** anything in between. You decide (`--unsure ask|read|skip` on the
     command line; when there is no terminal to ask, unsure files are read).
 
   Skipped files are named in the result. `--screen off` reads every file. The screen
   saves cost; it can also skip a file that holds a step, which then shows as a possible gap.
+  On 41 hand-labelled supplementary files it skipped none of the 5 relevant ones and left
+  2 unsure; that set is small, so a miss rate of up to about a third is not ruled out.
 - Figure legends are not read in v0.1.
 
 ## What the output means
