@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The one place text leaves the machine: a call to the model provider the user chose.
 
-Sent: the fixed prompt (prompts/methods-extract-v2.md) with the response schema, the
+Sent: the fixed prompt (prompts/methods-extract-v3.md) with the response schema, the
 Document text, and the list of RRIDs found in it. Nothing else. Nothing is written to
 disk here.
 
@@ -27,7 +27,7 @@ from ..verify import find_rrids
 from .local import LocalModel, Turn
 from .schema import RESPONSE
 
-PROMPT_ID = "methods-extract-v2"
+PROMPT_ID = "methods-extract-v3"
 DEFAULT_MODEL = "claude-opus-5-5"
 DEFAULT_EFFORT = "high"  # Opus 5.5 defaults to medium; reading every step carefully is the job
 MAX_ERRORS_SHOWN = 20

@@ -94,10 +94,15 @@ class Assembler:
         self.questions = _yaml("questions.yaml")
         self.claims = _yaml("claims.yaml").get("measured", {}).get(model_key, {}) or {}
         self.dropped: list[dict] = []
+        self.legend_spans = doc.spans("legend")
 
     # --- evidence ---------------------------------------------------------------
-    def ev(self, quote: str | None, role: str, where: str) -> dict | None:
+    def ev(self, quote: str | None, role: str, where: str, legend_ok: bool = False) -> dict | None:
         c = self.src.check(quote)
+        if c.verified and not legend_ok and any(a <= c.start < b for a, b in self.legend_spans):
+            # methods-extract-v3: a figure legend supplies antibodies only, never a protocol or a step
+            self.dropped.append({"where": where, "reason": "legend_supplies_antibodies_only", "quote": quote})
+            return None
         if c.verified:
             return {"role": role, "quote": quote, "verified": True, "start": c.start, "end": c.end}
         if quote:
@@ -246,7 +251,7 @@ class Assembler:
             where = f"antibody[{i}]"
             evidence = None
             if a.get("source_sentence"):
-                evidence = self.ev(a["source_sentence"], "antibody", where)
+                evidence = self.ev(a["source_sentence"], "antibody", where, legend_ok=True)
             elif self.table_row_ok(a.get("table_row")):
                 evidence = {"role": "antibody", "table_row": a["table_row"], "verified": True}
             elif a.get("table_row"):

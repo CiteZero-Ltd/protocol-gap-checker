@@ -34,6 +34,12 @@ _METHODS_TITLE = re.compile(
     re.I,
 )
 _TABLE_WANTED = re.compile(r"antibod|key\s+resources|reagents?\s+table", re.I)
+# Figure legends are read for antibodies only (methods-extract-v3): a legend that names a staining
+# technique or an antibody. Legends never create a protocol or supply a step (assemble.py).
+_LEGEND_WANTED = re.compile(
+    r"antibod|\banti-|western|immunoblot|\bblot|flow\s+cytometr|\bFACS\b|immunofluoresc|"
+    r"immunohisto|immunocyto|immunostain|immunolabel", re.I)
+_LEGEND_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z(])")
 _WS = re.compile(r"\s+")
 # Removed from inside a paragraph: footnote bodies would break sentences apart, and
 # tables and figures are handled separately.
@@ -156,6 +162,18 @@ def read_pmc_xml(path: str | Path | bytes, name: str | None = None) -> Document:
             parts.append(Part("methods", title, "\n".join(paras), fname))
 
     parts.extend(tables)
+
+    legends = []
+    for fig in root.iter():
+        if _local(fig.tag) != "fig":
+            continue
+        label = next((_text(c) for c in fig if _local(c.tag) == "label"), "")
+        cap = _WS.sub(" ", next((_text(c) for c in fig if _local(c.tag) == "caption"), "")).strip()
+        keep = [x for x in _LEGEND_SENTENCE.split(cap) if _LEGEND_WANTED.search(x)]
+        if keep:  # only the sentences that name an antibody or a staining readout
+            legends.append(" ".join(([label.strip()] if label.strip() else []) + keep))
+    if legends:
+        parts.append(Part("legend", "Figure legends", "\n".join(legends), fname))
 
     supps = []
     for sm in root.iter():
