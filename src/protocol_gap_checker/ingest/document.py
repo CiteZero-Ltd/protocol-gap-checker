@@ -19,7 +19,7 @@ MAX_CHARS = 400_000
 
 @dataclass
 class Part:
-    kind: str  # methods | table | legend | supplement | text
+    kind: str  # methods | table | supplement | text
     title: str
     text: str
     source: str  # file name it came from
@@ -39,17 +39,6 @@ class Document:
             heading = f"## {p.title}" if p.title else "##"
             blocks.append(f"{heading}\n{p.text.strip()}")
         return "\n\n".join(blocks) + "\n"
-
-    def spans(self, kind: str) -> list[tuple[int, int]]:
-        """Character spans in `text` of the parts of one kind (heading included)."""
-        out, pos = [], 0
-        for p in self.parts:
-            heading = f"## {p.title}" if p.title else "##"
-            block = f"{heading}\n{p.text.strip()}"
-            if p.kind == kind:
-                out.append((pos, pos + len(block)))
-            pos += len(block) + 2
-        return out
 
     def check_size(self) -> None:
         n = len(self.text)

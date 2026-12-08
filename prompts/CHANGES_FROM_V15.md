@@ -74,7 +74,7 @@ and to drop what only served the corpus.
 | Numeric fields filled by the model, and must be readable in `raw` | v15 let ingest.py parse raw. Here the program checks each number against raw and drops one it cannot find there. |
 | `retrieval.method`: write `hier` only when the text says so | Same as v15; the program marks heat retrieval inferred from ≥ 80 °C separately, as ingest.py did. |
 | `notes` replaces `extraction.gaps` | Same prefixes ([NOTE], [JUDGEMENT], [VOCAB]); no corpus gap file. |
-| Input is one Methods text, optionally with supplements; legends are not included (v3: legend sentences are read for antibodies only) | The user's text, not a fetched manuscript. v15 allowed a legend to supply conditions once the Methods establish the technique; v0.1 does not read legends. |
+| Input is one Methods text, optionally with supplements; legends are not included | The user's text, not a fetched manuscript. v15 allowed a legend to supply conditions once the Methods establish the technique; v0.1 does not read legends. |
 
 ## Not yet decided
 
@@ -94,13 +94,3 @@ alignment of 2026-12-07 (03_gap_checker/alignment). One dated commit each.
 | Ruling 38's definition of an antibody, with its two lists, added to the Antibodies section; each excluded reagent is given a class from the existing list | A-0092 item 1 (ruling 38); kit normalize.py `antibodies_only` counts only `antibody` rows |
 | `dilution` is `raw` only, copied exactly; the program parses it with the audit kit's own code, and a primary whose amount is not in one of the ten accepted forms gets a finding | A-0105 item 5 ("counted"); kit normalize.py `to_dilution`, `dilution_for_app`, `dilution_for_target`, `dilution_specified` |
 | New `stain_buffer` per application. Protein in the staining buffer is no longer recorded as blocking (v1's row "Flow staining-buffer protein counts as blocking" is withdrawn); the program counts a stated stain buffer as blocking described (named only, never specified) when no blocking step is stated | Ruling 26 (RUN_RULINGS, A-0061 item 6) defines the field; Rami's ruling D5 (2026-09-22) in kit normalize.py `derive_coverage` |
-
-## methods-extract-v3 (2026-12-08): changes from v2
-
-Found after the blind-30 score was seen (03_gap_checker/IMPROVEMENT_PLAN_2026-12-08.md); to be
-measured on papers that score has not seen.
-
-| Change | Source |
-|---|---|
-| A PMC XML's figure-legend sentences that name an antibody or a staining readout are sent in a `## Figure legends` block (about 9% more article text on the blind 30) | 9 of the 16 antibodies the checker missed on the blind 30 appear only in legends, Results or the abstract; the human coder read the whole paper |
-| A legend supplies antibodies only. The program discards any anchor, step value or other condition quoted from a legend (`legend_supplies_antibodies_only`) | Narrower than v15, which let a legend supply conditions once the Methods establish the technique |

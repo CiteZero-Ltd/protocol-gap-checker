@@ -85,9 +85,7 @@ nothing from other sites (no fonts, scripts or analytics).
   saves cost; it can also skip a file that holds a step, which then shows as a possible gap.
   On 41 hand-labelled supplementary files it skipped none of the 5 relevant ones and left
   2 unsure; that set is small, so a miss rate of up to about a third is not ruled out.
-- Figure legends (PMC XML only): only the sentences that name an antibody or a staining
-  readout are read, and only for antibodies. A legend never supplies a protocol or a step
-  (prompt `methods-extract-v3`). Legends inside a PDF are read only if they fall in the Methods.
+- Figure legends are not read in v0.1.
 
 ## What the output means
 
