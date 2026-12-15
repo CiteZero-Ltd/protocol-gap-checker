@@ -1,4 +1,4 @@
-# GCAP: Gap Checker for Antibodies Protocols
+# G-CAP: Gap Checker for Antibodies Protocols
 
 (Repository and package: `protocol-gap-checker`; command: `gapcheck`.)
 
@@ -9,7 +9,8 @@ protocol. Every item comes with the verbatim sentence it rests on.
 Scope of v0.1: antibody staining only, in western blot, immunohistochemistry,
 immunofluorescence, immunocytochemistry and flow cytometry.
 
-> **Status: in development. Not yet released.** Nothing here has been validated.
+> **Status: v0.1.0, in development.** Its accuracy has not yet been measured on papers not
+> used to develop it, so every result is a "possible gap". Known limits are listed below.
 
 ## Use
 
@@ -107,6 +108,23 @@ nothing from other sites (no fonts, scripts or analytics).
 
 The list of essential steps is an analytic choice, not a published standard. It is an
 editable file, so you can see and change exactly what is being asked of a protocol.
+
+## Known limits of v0.1.0
+
+- **No measured accuracy yet.** Precision and recall, item by item, will be reported with a
+  later release, measured on papers not used to develop the tool.
+- **Where it reads.** Methods sections and the supplementary files you give it (XML, PDF,
+  Word, text). It does not read figure legends or Results, so an antibody named only there
+  is missed. Spreadsheet supplements (`.xlsx`) are not read; tables inside PDFs are read as
+  flattened text.
+- **Fallback model.** With the default model, a request that the model declines is re-run
+  by Anthropic on its recommended fallback model (on the 30 development papers, 4 were
+  answered by Claude Opus 5 instead of Opus 5.5). The result names the model that answered
+  (`model.model_served`, `model.fallback_used`).
+- **Cheaper models.** `--model` accepts any Claude model. On the development papers,
+  Sonnet at medium effort and Haiku sometimes left long antibody tables out; use them with
+  care until they are measured.
+- **Local models.** See "Local model" above; tested only as described there.
 
 ## Measuring accuracy
 

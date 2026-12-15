@@ -282,7 +282,7 @@ function feedbackPayload() {
   const r = lastResult || {};
   const withQuotes = $("fb-quotes").checked;
   return {
-    tool: "GCAP", engine_version: r.engine_version, prompt_id: r.prompt_id, rule_id: r.rule_id,
+    tool: "G-CAP", engine_version: r.engine_version, prompt_id: r.prompt_id, rule_id: r.rule_id,
     model: (r.model || {}).model_served, input: r.input ? { sha256: r.input.sha256, chars: r.input.chars,
       source_kind: r.input.source_kind } : null,
     findings: (r.findings || []).filter((f) => verdicts[f.id]).map((f) => ({
@@ -296,7 +296,7 @@ function feedbackPayload() {
 
 function feedbackText() {
   const p = feedbackPayload();
-  const lines = [`GCAP feedback. Version ${p.engine_version}, prompt ${p.prompt_id}, rule ${p.rule_id}, model ${p.model}.`,
+  const lines = [`G-CAP feedback. Version ${p.engine_version}, prompt ${p.prompt_id}, rule ${p.rule_id}, model ${p.model}.`,
     p.input ? `Input: ${p.input.source_kind}, ${p.input.chars} characters, sha256 ${p.input.sha256}.` : "", ""];
   for (const f of p.findings) {
     lines.push(`${f.id} (${f.protocol_id}) ${f.verdict || "no answer"}: ${f.message}`);
@@ -318,7 +318,7 @@ function emailFeedback() {
     $("fb-status").textContent = "Too long for an email link: use Download or Copy, then attach or paste it.";
     return;
   }
-  window.location.href = `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent("GCAP feedback")}&body=${encodeURIComponent(body)}`;
+  window.location.href = `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent("G-CAP feedback")}&body=${encodeURIComponent(body)}`;
   $("fb-status").textContent = "Your mail program should open with the message. Nothing was sent from this page.";
 }
 

@@ -1,0 +1,9 @@
+{
+  "title": "G-CAP: Gap Checker for Antibodies Protocols",
+  "upload_type": "software",
+  "description": "G-CAP reads the Methods text of a paper and lists, for each antibody-staining protocol, the conditions and antibody details that appear to be missing, each with the verbatim sentence it rests on. In development: every result is a possible gap until accuracy is measured.",
+  "creators": [{"name": "Benbenishty, Amit", "affiliation": "CiteZero Ltd"}],
+  "license": "AGPL-3.0-or-later",
+  "keywords": ["antibodies", "reproducibility", "methods reporting"],
+  "access_right": "open"
+}
