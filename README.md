@@ -124,7 +124,10 @@ editable file, so you can see and change exactly what is being asked of a protoc
 - **Cheaper models.** `--model` accepts any Claude model. On the development papers,
   Sonnet at medium effort and Haiku sometimes left long antibody tables out; use them with
   care until they are measured.
-- **Local models.** See "Local model" above; tested only as described there.
+- **Local models.** Tested on 15 Dec 2026 on an Apple M1 laptop (16 GB) with `qwen3:8b` in Ollama
+  (context 32k): the check completes, about 7-11 minutes a paper, and every quote it keeps is
+  verified. Its accuracy is not measured, and a small model misses items that Claude finds (on one
+  paper it listed one of two primary antibodies). Use the largest model your computer can run.
 
 ## Measuring accuracy
 

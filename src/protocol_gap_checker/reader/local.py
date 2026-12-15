@@ -26,6 +26,8 @@ import urllib.request
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
+from .schema import RESPONSE
+
 DEFAULT_LOCAL_URL = "http://localhost:11434/v1"
 CHARS_PER_TOKEN = 4  # rough; only used to notice an input cut to a fraction of its size
 CUT_INPUT_RATIO = 0.5
@@ -112,8 +114,18 @@ class LocalModel:
 
     def send(self, system: str, messages: list[dict]) -> Turn:
         payload = {"model": self.model, "stream": False, "temperature": 0,
-                   "messages": [{"role": "system", "content": system}, *messages]}
-        data = self._post(payload)
+                   "messages": [{"role": "system", "content": system}, *messages],
+                   # Ask the server to hold the reply to the schema while it writes (Ollama, llama-server
+                   # and vLLM support this); small local models otherwise break the format.
+                   "response_format": {"type": "json_schema",
+                                       "json_schema": {"name": "gcap_reply", "schema": RESPONSE}}}
+        try:
+            data = self._post(payload)
+        except LocalModelError as e:
+            if "HTTP 400" not in str(e):
+                raise
+            payload.pop("response_format")  # a server without schema support: plain request
+            data = self._post(payload)
         try:
             choice = data["choices"][0]
             text = choice["message"].get("content") or ""
