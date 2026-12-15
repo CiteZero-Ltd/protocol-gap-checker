@@ -116,7 +116,8 @@ editable file, so you can see and change exactly what is being asked of a protoc
 - **Where it reads.** Methods sections and the supplementary files you give it (XML, PDF,
   Word, text). It does not read figure legends or Results, so an antibody named only there
   is missed. Spreadsheet supplements (`.xlsx`) are not read; tables inside PDFs are read as
-  flattened text.
+  flattened text. A supplementary file that cannot be read (damaged or not what its name says) is
+  skipped, and the result says so in a note; the rest of the paper is still checked.
 - **Fallback model.** With the default model, a request that the model declines is re-run
   by Anthropic on its recommended fallback model (on the 30 development papers, 4 were
   answered by Claude Opus 5 instead of Opus 5.5). The result names the model that answered

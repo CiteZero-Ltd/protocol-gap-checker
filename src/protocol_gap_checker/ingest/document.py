@@ -49,6 +49,30 @@ class Document:
             )
 
 
+def _supplement_text(name: str, data: bytes) -> str:
+    suffix = Path(name).suffix.lower()
+    if suffix == ".pdf":
+        from .pdf import read_pdf
+        return "\n\n".join(x.text for x in read_pdf(data, name=name).parts)
+    if suffix == ".docx":
+        from .docx import docx_text
+        return docx_text(data)
+    return _decode_text(data, name)
+
+
+def _add_supplement(doc: Document, name: str, get_bytes) -> None:
+    """Add one supplement. A file that cannot be read (damaged, mislabelled, wrong encoding) is
+    skipped with a note, so the rest of the paper is still checked (15 Dec 2026)."""
+    try:
+        body = _supplement_text(name, get_bytes())
+    except Exception as e:  # noqa: BLE001 - any reader failure means this one file is unusable
+        reason = str(e).strip().splitlines()[0][:160] if str(e).strip() else type(e).__name__
+        doc.notes.append(f"Supplementary file {name} could not be read and was skipped ({reason}). "
+                         "Steps described only there will show as possible gaps.")
+        return
+    doc.parts.append(Part("supplement", f"Supplement: {name}", body, name))
+
+
 def load(path: str | Path, supplements: list[str | Path] = ()) -> Document:
     """Read an article file (.xml/.nxml PMC, .pdf, or plain text) plus optional supplements."""
     p = Path(path)
@@ -63,16 +87,7 @@ def load(path: str | Path, supplements: list[str | Path] = ()) -> Document:
         doc = Document([Part("text", "", p.read_text(encoding="utf-8"), p.name)], "text")
     for s in supplements:
         sp = Path(s)
-        if sp.suffix.lower() == ".pdf":
-            from .pdf import read_pdf
-            sub = read_pdf(sp)
-            body = "\n\n".join(x.text for x in sub.parts)
-        elif sp.suffix.lower() == ".docx":
-            from .docx import docx_text
-            body = docx_text(sp.read_bytes())
-        else:
-            body = sp.read_text(encoding="utf-8")
-        doc.parts.append(Part("supplement", f"Supplement: {sp.name}", body, sp.name))
+        _add_supplement(doc, sp.name, lambda sp=sp: sp.read_bytes())
     if doc.supplements_referenced and not supplements:
         doc.notes.append(
             "The article refers to supplementary material that was not supplied: "
@@ -102,15 +117,7 @@ def load_bytes(name: str, data: bytes, supplements: list[tuple[str, bytes]] = ()
     else:
         doc = Document([Part("text", "", _decode_text(data, name), name)], "text")
     for sname, sdata in supplements:
-        if Path(sname).suffix.lower() == ".pdf":
-            from .pdf import read_pdf
-            body = "\n\n".join(x.text for x in read_pdf(sdata, name=sname).parts)
-        elif Path(sname).suffix.lower() == ".docx":
-            from .docx import docx_text
-            body = docx_text(sdata)
-        else:
-            body = _decode_text(sdata, sname)
-        doc.parts.append(Part("supplement", f"Supplement: {sname}", body, sname))
+        _add_supplement(doc, sname, lambda sdata=sdata: sdata)
     if doc.supplements_referenced and not supplements:
         doc.notes.append(
             "The article refers to supplementary material that was not supplied: "
