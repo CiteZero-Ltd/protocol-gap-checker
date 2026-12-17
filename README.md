@@ -134,15 +134,16 @@ editable file, so you can see and change exactly what is being asked of a protoc
 
 ## Measured accuracy (v0.1.0)
 
-Printed by the scoring script; not edited by hand except for where the records are kept.
+Printed by the scoring script. Two later hand edits: where the records are kept, and (17 Dec 2026) the
+note that antibody-detail rates cover only the antibodies G-CAP found, with the gaps in those it missed.
 
 Measured on 30 open-access papers G-CAP had never been run on or tuned against, drawn at random (seed 20261215; 12 cancer, 9 immunology, 9 neuroscience) from the pool of the CiteZero antibody reporting audit. The method was written down before any result was seen; the plan (sha256 9b88b01c28103cfa…), rulings, reference and scoring scripts are kept with CiteZero's evaluation records and are available on request.
 
 **Reference.** The audit kit's own reading of each paper. Where G-CAP and the kit disagreed, one person ruled blind, not knowing which reading was G-CAP's (183 items: the kit was right on 139, G-CAP on 30, both acceptable on 1, neither applies on 7, unresolved 6). **Limit:** errors G-CAP and the kit share are not seen, because only disagreements were ruled, so these figures may overstate accuracy. Items the ruler could not settle are left out.
 
-**Antibodies found.** 623 of 642 primary antibodies in the reference (0.97); 38 antibodies listed by G-CAP alone were not ruled and are not scored.
+**Antibodies found.** 623 of 642 primary antibodies in the reference (0.97); 38 antibodies listed by G-CAP alone were not ruled and are not scored. The 19 antibodies G-CAP missed hold 47 missing details that it never reported (supplier 3, catalogue 11, clone 10, RRID 15, dilution 8; 7 papers). They are not in the rates below.
 
-**"Possible gap" on antibody details** (a flag = the detail is missing from G-CAP's entry):
+**"Possible gap" on antibody details, for the 623 antibodies G-CAP found** (a flag = the detail is missing from G-CAP's entry):
 
 | Detail | Precision | Recall |
 |---|---|---|
@@ -163,7 +164,7 @@ Measured on 30 open-access papers G-CAP had never been run on or tuned against, 
 | WB | 0.94 (n = 36; 95% CI 0.813–0.993 exact, 0.868–1.000 bootstrap) | 1.00 (n = 34; 95% CI 0.897–1.000 exact, 1.000–1.000 bootstrap) |
 | all techniques | 0.95 (n = 93; 95% CI 0.879–0.982 exact, 0.905–0.982 bootstrap) | 0.97 (n = 91; 95% CI 0.907–0.993 exact, 0.909–1.000 bootstrap) |
 
-Precision: of the possible gaps G-CAP reported, the share that were real gaps. Recall: of the real gaps, the share G-CAP reported. Rates with fewer than 30 cases are given as counts only. Intervals: exact (Clopper-Pearson) and bootstrap over papers (2,000 replicates, seed 20261208).
+Precision: of the possible gaps G-CAP reported, the share that were real gaps. Recall: of the real gaps, the share G-CAP reported; for antibody details, only gaps in antibodies G-CAP found. Rates with fewer than 30 cases are given as counts only. Intervals: exact (Clopper-Pearson) and bootstrap over papers (2,000 replicates, seed 20261208).
 
 **Run.** Model claude-opus-5-5 (28 papers), claude-opus-5 (2 papers); papers that fell back to Opus 5: PMC11484855, PMC11619716. Prompt methods-extract-v2, rule completeness-2026-12-07, engine 0.1.0, tag gcap-unseen30-run-2026-12-15. Tokens over all 30 papers: input 1,030,684, output 690,114, cache write 38,084, cache read 257,067.
 
