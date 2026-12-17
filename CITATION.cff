@@ -3,7 +3,7 @@ message: "If you use G-CAP, please cite it as below."
 title: "G-CAP: Gap Checker for Antibody Protocols"
 type: software
 version: 0.1.0
-date-released: "YYYY-MM-DD"
+date-released: "2026-12-17"
 license: AGPL-3.0-or-later
 repository-code: "https://github.com/CiteZero-Ltd/protocol-gap-checker"
 authors:
