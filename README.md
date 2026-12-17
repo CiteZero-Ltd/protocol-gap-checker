@@ -9,8 +9,8 @@ protocol. Every item comes with the verbatim sentence it rests on.
 Scope of v0.1: antibody staining only, in western blot, immunohistochemistry,
 immunofluorescence, immunocytochemistry and flow cytometry.
 
-> **Status: v0.1.0, in development.** Its accuracy has not yet been measured on papers not
-> used to develop it, so every result is a "possible gap". Known limits are listed below.
+> **Status: v0.1.0.** Accuracy was measured on 30 papers not used to develop it (see
+> "Measured accuracy" below). Every result is still a "possible gap". Known limits are listed below.
 
 ## Use
 
@@ -96,7 +96,8 @@ nothing from other sites (no fonts, scripts or analytics).
   example Supplementary Methods), or the checker may have missed it.
 - The word **missing** appears only for item types whose precision and recall have been
   measured against papers checked by people, and met the bar in `config/claims.yaml`.
-  At present no item type has been measured, so every result is a possible gap.
+  The first measurements are below; no item type has yet been signed off against that bar,
+  so every result is a possible gap.
 - **Stated / named only / not found / not applicable**, for each step. **Inherited**
   marks a value the paper says was carried over from an earlier protocol in the same
   paper. **Inferred** marks a value the checker derived by a written rule (for example,
@@ -111,8 +112,9 @@ editable file, so you can see and change exactly what is being asked of a protoc
 
 ## Known limits of v0.1.0
 
-- **No measured accuracy yet.** Precision and recall, item by item, will be reported with a
-  later release, measured on papers not used to develop the tool.
+- **False alarms on supplier and catalogue.** When these are given only in a table or a
+  supplementary file, G-CAP sometimes reports them as possible gaps (precision 0.35 for supplier
+  and 0.75 for catalogue on 30 unseen papers; see "Measured accuracy" below).
 - **Where it reads.** Methods sections and the supplementary files you give it (XML, PDF,
   Word, text). It does not read figure legends or Results, so an antibody named only there
   is missed. Spreadsheet supplements (`.xlsx`) are not read; tables inside PDFs are read as
@@ -129,6 +131,43 @@ editable file, so you can see and change exactly what is being asked of a protoc
   (context 32k): the check completes, about 7-11 minutes a paper, and every quote it keeps is
   verified. Its accuracy is not measured, and a small model misses items that Claude finds (on one
   paper it listed one of two primary antibodies). Use the largest model your computer can run.
+
+## Measured accuracy (v0.1.0)
+
+Printed by the scoring script; not edited by hand except for where the records are kept.
+
+Measured on 30 open-access papers G-CAP had never been run on or tuned against, drawn at random (seed 20261215; 12 cancer, 9 immunology, 9 neuroscience) from the pool of the CiteZero antibody reporting audit. The method was written down before any result was seen; the plan (sha256 9b88b01c28103cfa…), rulings, reference and scoring scripts are kept with CiteZero's evaluation records and are available on request.
+
+**Reference.** The audit kit's own reading of each paper. Where G-CAP and the kit disagreed, one person ruled blind, not knowing which reading was G-CAP's (183 items: the kit was right on 139, G-CAP on 30, both acceptable on 1, neither applies on 7, unresolved 6). **Limit:** errors G-CAP and the kit share are not seen, because only disagreements were ruled, so these figures may overstate accuracy. Items the ruler could not settle are left out.
+
+**Antibodies found.** 623 of 642 primary antibodies in the reference (0.97); 38 antibodies listed by G-CAP alone were not ruled and are not scored.
+
+**"Possible gap" on antibody details** (a flag = the detail is missing from G-CAP's entry):
+
+| Detail | Precision | Recall |
+|---|---|---|
+| supplier | 0.35 (n = 63; 95% CI 0.233–0.480 exact, 0.071–0.872 bootstrap) | counts only (n = 22) |
+| catalogue | 0.75 (n = 185; 95% CI 0.677–0.807 exact, 0.442–0.984 bootstrap) | 1.00 (n = 138; 95% CI 0.974–1.000 exact, 1.000–1.000 bootstrap) |
+| clone | 0.97 (n = 352; 95% CI 0.948–0.986 exact, 0.934–1.000 bootstrap) | 1.00 (n = 342; 95% CI 0.989–1.000 exact, 1.000–1.000 bootstrap) |
+| rrid | 0.98 (n = 571; 95% CI 0.970–0.993 exact, 0.943–1.000 bootstrap) | 1.00 (n = 562; 95% CI 0.993–1.000 exact, 1.000–1.000 bootstrap) |
+| dilution | 0.98 (n = 207; 95% CI 0.945–0.992 exact, 0.928–1.000 bootstrap) | 1.00 (n = 202; 95% CI 0.982–1.000 exact, 1.000–1.000 bootstrap) |
+| identified | 0.73 (n = 175; 95% CI 0.659–0.796 exact, 0.418–0.981 bootstrap) | 1.00 (n = 128; 95% CI 0.972–1.000 exact, 1.000–1.000 bootstrap) |
+
+**"Possible gap" on protocol steps** (first protocol of each technique):
+
+| Technique | Precision | Recall |
+|---|---|---|
+| FACS | counts only (n = 13) | counts only (n = 14) |
+| IF | counts only (n = 19) | counts only (n = 18) |
+| IHC | counts only (n = 25) | counts only (n = 25) |
+| WB | 0.94 (n = 36; 95% CI 0.813–0.993 exact, 0.868–1.000 bootstrap) | 1.00 (n = 34; 95% CI 0.897–1.000 exact, 1.000–1.000 bootstrap) |
+| all techniques | 0.95 (n = 93; 95% CI 0.879–0.982 exact, 0.905–0.982 bootstrap) | 0.97 (n = 91; 95% CI 0.907–0.993 exact, 0.909–1.000 bootstrap) |
+
+Precision: of the possible gaps G-CAP reported, the share that were real gaps. Recall: of the real gaps, the share G-CAP reported. Rates with fewer than 30 cases are given as counts only. Intervals: exact (Clopper-Pearson) and bootstrap over papers (2,000 replicates, seed 20261208).
+
+**Run.** Model claude-opus-5-5 (28 papers), claude-opus-5 (2 papers); papers that fell back to Opus 5: PMC11484855, PMC11619716. Prompt methods-extract-v2, rule completeness-2026-12-07, engine 0.1.0, tag gcap-unseen30-run-2026-12-15. Tokens over all 30 papers: input 1,030,684, output 690,114, cache write 38,084, cache read 257,067.
+
+The wording stays "possible gap".
 
 ## Measuring accuracy
 
