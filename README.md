@@ -1,4 +1,4 @@
-# G-CAP: Gap Checker for Antibodies Protocols
+# G-CAP: Gap Checker for Antibody Protocols
 
 (Repository and package: `protocol-gap-checker`; command: `gapcheck`.)
 
@@ -134,8 +134,9 @@ editable file, so you can see and change exactly what is being asked of a protoc
 
 ## Measured accuracy (v0.1.0)
 
-Printed by the scoring script. Two later hand edits: where the records are kept, and (17 Dec 2026) the
-note that antibody-detail rates cover only the antibodies G-CAP found, with the gaps in those it missed.
+Printed by the scoring script. Later hand edits (17 Dec 2026): where the records are kept; the note that antibody-detail rates
+cover only the antibodies G-CAP found, with the gaps in those it missed (printed by a second script);
+and the counts behind "counts only", taken from the scorer's output table.
 
 Measured on 30 open-access papers G-CAP had never been run on or tuned against, drawn at random (seed 20261215; 12 cancer, 9 immunology, 9 neuroscience) from the pool of the CiteZero antibody reporting audit. The method was written down before any result was seen; the plan (sha256 9b88b01c28103cfa…), rulings, reference and scoring scripts are kept with CiteZero's evaluation records and are available on request.
 
@@ -147,7 +148,7 @@ Measured on 30 open-access papers G-CAP had never been run on or tuned against, 
 
 | Detail | Precision | Recall |
 |---|---|---|
-| supplier | 0.35 (n = 63; 95% CI 0.233–0.480 exact, 0.071–0.872 bootstrap) | counts only (n = 22) |
+| supplier | 0.35 (n = 63; 95% CI 0.233–0.480 exact, 0.071–0.872 bootstrap) | counts only (22 of 22) |
 | catalogue | 0.75 (n = 185; 95% CI 0.677–0.807 exact, 0.442–0.984 bootstrap) | 1.00 (n = 138; 95% CI 0.974–1.000 exact, 1.000–1.000 bootstrap) |
 | clone | 0.97 (n = 352; 95% CI 0.948–0.986 exact, 0.934–1.000 bootstrap) | 1.00 (n = 342; 95% CI 0.989–1.000 exact, 1.000–1.000 bootstrap) |
 | rrid | 0.98 (n = 571; 95% CI 0.970–0.993 exact, 0.943–1.000 bootstrap) | 1.00 (n = 562; 95% CI 0.993–1.000 exact, 1.000–1.000 bootstrap) |
@@ -158,9 +159,9 @@ Measured on 30 open-access papers G-CAP had never been run on or tuned against, 
 
 | Technique | Precision | Recall |
 |---|---|---|
-| FACS | counts only (n = 13) | counts only (n = 14) |
-| IF | counts only (n = 19) | counts only (n = 18) |
-| IHC | counts only (n = 25) | counts only (n = 25) |
+| FACS | counts only (12 of 13) | counts only (12 of 14) |
+| IF | counts only (18 of 19) | counts only (18 of 18) |
+| IHC | counts only (24 of 25) | counts only (24 of 25) |
 | WB | 0.94 (n = 36; 95% CI 0.813–0.993 exact, 0.868–1.000 bootstrap) | 1.00 (n = 34; 95% CI 0.897–1.000 exact, 1.000–1.000 bootstrap) |
 | all techniques | 0.95 (n = 93; 95% CI 0.879–0.982 exact, 0.905–0.982 bootstrap) | 0.97 (n = 91; 95% CI 0.907–0.993 exact, 0.909–1.000 bootstrap) |
 

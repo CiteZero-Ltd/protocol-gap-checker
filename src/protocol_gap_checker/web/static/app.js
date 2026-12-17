@@ -324,7 +324,7 @@ function emailFeedback() {
 
 function downloadFeedback() {
   const blob = new Blob([JSON.stringify(feedbackPayload(), null, 1)], { type: "application/json" });
-  const a = el("a", { href: URL.createObjectURL(blob), download: "gcap-feedback.json" });
+  const a = el("a", { href: URL.createObjectURL(blob), download: "g-cap-feedback.json" });
   document.body.append(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);

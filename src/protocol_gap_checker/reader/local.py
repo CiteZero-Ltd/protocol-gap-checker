@@ -118,7 +118,7 @@ class LocalModel:
                    # Ask the server to hold the reply to the schema while it writes (Ollama, llama-server
                    # and vLLM support this); small local models otherwise break the format.
                    "response_format": {"type": "json_schema",
-                                       "json_schema": {"name": "gcap_reply", "schema": RESPONSE}}}
+                                       "json_schema": {"name": "g-cap_reply", "schema": RESPONSE}}}
         try:
             data = self._post(payload)
         except LocalModelError as e:

@@ -1,9 +1,11 @@
 {
-  "title": "G-CAP: Gap Checker for Antibodies Protocols",
+  "title": "G-CAP: Gap Checker for Antibody Protocols",
   "upload_type": "software",
-  "description": "G-CAP reads the Methods text of a paper and lists, for each antibody-staining protocol, the conditions and antibody details that appear to be missing, each with the verbatim sentence it rests on. In development: every result is a possible gap until accuracy is measured.",
+  "version": "0.1.0",
+  "description": "G-CAP reads the Methods text of a paper and lists, for each antibody-staining protocol, the conditions and antibody details that appear to be missing, each with the verbatim sentence it rests on. Results are worded as possible gaps. Accuracy measured on 30 papers not used in development is reported in the README, section \"Measured accuracy (v0.1.0)\".",
   "creators": [{"name": "Benbenishty, Amit", "affiliation": "CiteZero Ltd"}],
   "license": "AGPL-3.0-or-later",
-  "keywords": ["antibodies", "reproducibility", "methods reporting"],
+  "keywords": ["antibodies", "reproducibility", "methods reporting", "immunohistochemistry", "western blot"],
+  "related_identifiers": [{"identifier": "https://github.com/CiteZero-Ltd/protocol-gap-checker", "relation": "isSupplementTo", "scheme": "url"}],
   "access_right": "open"
 }

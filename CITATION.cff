@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use G-CAP, please cite it as below."
-title: "G-CAP: Gap Checker for Antibodies Protocols"
+title: "G-CAP: Gap Checker for Antibody Protocols"
 type: software
 version: 0.1.0
 date-released: "YYYY-MM-DD"
